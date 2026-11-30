@@ -1,0 +1,64 @@
+# Treino Hipertrofia — app para iPhone
+
+App que guia o treino na academia de **segunda a domingo**, na ordem certa, para ganho de massa.
+
+## Como é o plano
+
+| Dia | Treino | Foco |
+|-----|--------|------|
+| Segunda | Empurrar A | Peito · Ombros · Tríceps |
+| Terça | Puxar A | Costas (largura) · Bíceps · Ombro posterior |
+| Quarta | Pernas A | Quadríceps · Glúteos · Panturrilha |
+| Quinta | Empurrar B | Ombros · Peito · Tríceps |
+| Sexta | Puxar B | Costas (espessura) · Trapézio · Bíceps |
+| Sábado | Pernas B | Posterior de coxa · Glúteos · Panturrilha |
+| Domingo | Descanso | Recuperação (caminhada leve, alongamento, sono, alimentação) |
+
+Cada dia segue sempre a mesma ordem: **aquecimento → exercícios pesados → isolados → abdômen → cardio leve → alongamento**.
+
+A tabela acima é a ordem padrão. Para começar por outro treino (ex.: fez peito no sábado e hoje quer costas e bíceps), toque em **⇄ Trocar treino** no topo do dia: os dias seguintes continuam a sequência Empurrar → Puxar → Pernas e o domingo segue como descanso. A ordem atual aparece em **Dicas → Ajustes**.
+
+## O que o app faz
+
+- Abre direto no treino do dia e destaca com **AGORA** o próximo passo.
+- Toque em cada série para marcar; o **cronômetro de descanso** começa sozinho e apita no fim.
+- **Trocar**: cada exercício tem 1–3 derivações (para quando o aparelho estiver ocupado).
+- **Carga**: anote o peso usado; o app mostra a última carga e a evolução na aba Progresso.
+- **Dicas**: progressão de carga, alimentação (calculadora de proteína/água), sono e ajuste de nível (iniciante / intermediário / avançado).
+- Funciona **offline** depois de instalado. Os dados ficam salvos só no próprio iPhone.
+
+## Como instalar no iPhone (sem conta de desenvolvedor Apple)
+
+É um *web app* (PWA): o iPhone instala pela tela de início, com ícone próprio e em tela cheia, sem App Store e sem expirar.
+
+O iPhone precisa abrir o app por um endereço **https**, então os arquivos têm de ser hospedados uma vez em algum serviço gratuito.
+
+**Opção A — GitHub Pages** (gratuito e permanente)
+1. Crie uma conta em github.com (se ainda não tiver).
+2. Crie um repositório público e envie estes arquivos: `index.html`, `styles.css`, `app.js`, `plano.js`, `sw.js`, `manifest.webmanifest` e a pasta `icons/`.
+3. No repositório: **Settings → Pages → Branch: main / (root) → Save**.
+4. Em ~1 minuto o endereço fica pronto: `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`.
+
+**Opção B — Netlify Drop**
+1. Acesse app.netlify.com/drop e crie uma conta gratuita.
+2. Arraste uma pasta com os arquivos listados acima para a página.
+3. Use o endereço `https://….netlify.app` que aparecer.
+
+**No iPhone:**
+1. Abra o endereço no **Safari**.
+2. Toque em **Compartilhar** (quadrado com a seta para cima).
+3. Toque em **Adicionar à Tela de Início** → **Adicionar**.
+4. Abra o app pelo ícone **Treino** na tela de início.
+
+## Editar o treino
+
+Os exercícios estão em `plano.js` (séries, repetições, descanso, dicas e derivações).
+Depois de alterar e publicar de novo, aumente a versão em `sw.js` (`treino-v2` → `treino-v3`) para o iPhone baixar a atualização.
+
+Para testar no computador: `python -m http.server 5317` nesta pasta e abra http://localhost:5317.
+
+Ícones: `python tools/gerar_icones.py`.
+
+---
+
+Plano orientativo. Não substitui a orientação de um profissional de educação física ou de saúde.
