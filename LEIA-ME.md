@@ -59,6 +59,13 @@ Para testar no computador: `python -m http.server 5317` nesta pasta e abra http:
 
 Ícones: `python tools/gerar_icones.py`.
 
+## Ilustrações dos exercícios
+
+1. Abra `tools/prompts-imagens.html` (ou no site: `/tools/prompts-imagens.html`), copie o prompt de cada exercício e gere a imagem no ChatGPT.
+2. Salve com o número do cartão (ex.: `016.png`) na pasta `imagens-chatgpt/` (fica fora do GitHub).
+3. Rode `python tools/importar_imagens.py`: converte para WebP em `imagens/` e atualiza `imagens.js`.
+4. Aumente a versão em `sw.js` e publique. O app mostra a miniatura no cartão e a imagem ampliada ao tocar; exercícios sem imagem continuam com o número.
+
 ---
 
 Plano orientativo. Não substitui a orientação de um profissional de educação física ou de saúde.

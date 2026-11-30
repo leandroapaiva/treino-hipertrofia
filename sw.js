@@ -1,12 +1,15 @@
 /* Service worker: deixa o app funcionando offline (academia sem sinal).
  * Ao publicar uma nova versão, aumente o número em CACHE. */
-const CACHE = 'treino-v6';
+const CACHE = 'treino-v7';
+try { importScripts('imagens.js'); } catch { /* sem lista de imagens */ }
+const IMAGES = Object.values(self.IMAGENS || {}).map(p => './' + p);
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './plano.js',
   './equipamento.js',
+  './imagens.js',
   './app.js',
   './manifest.webmanifest',
   './icons/apple-touch-icon.png',
@@ -16,7 +19,13 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(c => c.addAll(ASSETS)
+        // ilustrações: uma imagem com problema não impede a instalação
+        .then(() => Promise.all(IMAGES.map(u => c.add(u).catch(() => {})))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', e => {
