@@ -17,6 +17,8 @@
   const TREINO_BY_KEY = Object.fromEntries(PLAN.treinos.map(t => [t.key, t]));
   const EQUIP = window.EQUIPAMENTO || {};
   const equipOf = nome => EQUIP[nome] || 'não informado';
+  const IMGS = self.IMAGENS || {};
+  const imgOf = nome => IMGS[slug(nome)];
   const LEVELS = {
     iniciante: { label: 'Iniciante', help: 'Uma série a menos em cada exercício. Ideal nos primeiros 6 meses de treino — foque em aprender a técnica.' },
     intermediario: { label: 'Intermediário', help: 'Plano padrão. Para quem já treina com regularidade há mais de 6 meses.' },
@@ -220,10 +222,13 @@
       </div>`;
     }
     const video = `https://www.youtube.com/results?search_query=${encodeURIComponent('como fazer ' + v.nome + ' execução correta')}`;
+    const img = imgOf(v.nome);
     const tips = v.idx === 0 ? ex.dicas : null;
     return `<article class="ex ${complete ? 'complete' : ''}" id="ex-${ex.id}" data-el="${ex.id}">
       <div class="ex-head">
-        <span class="ex-num">${num}</span>
+        ${img
+          ? `<button class="ex-thumb" data-img="${ex.id}" aria-label="Ver ilustração de ${esc(v.nome)}"><img src="${img}" alt="" loading="lazy" decoding="async" width="66" height="88"><span class="ex-num">${num}</span></button>`
+          : `<span class="ex-num">${num}</span>`}
         <div class="ex-title">
           <h3>${esc(v.nome)}</h3>
           ${v.idx ? `<div class="swapped">Derivação de: ${esc(ex.nome)}</div>` : ''}
@@ -509,6 +514,25 @@
   }
   const closeSheet = () => { $('#sheet').hidden = true; };
 
+  /* ───────────────────────── ilustração ampliada ───────────────────────── */
+  function openImage(exId) {
+    const { ex } = EX_INDEX[exId];
+    const v = variant(ex);
+    const src = imgOf(v.nome);
+    if (!src) return;
+    const tips = v.idx === 0 ? ex.dicas : null;
+    $('#sheet-body').innerHTML = `
+      <img class="sheet-img" src="${src}" alt="Ilustração: ${esc(v.nome)}">
+      <h3 id="sheet-title">${esc(v.nome)}</h3>
+      <p class="sub">${esc(ex.musc)} · Equipamento: <b>${esc(equipOf(v.nome))}</b></p>
+      ${v.nota ? `<p class="alt-note">${esc(v.nota)}</p>` : ''}
+      ${tips ? `<ul class="sheet-tips">${tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+      <button class="btn sheet-close" data-close-sheet>Fechar</button>
+    `;
+    $('#sheet').hidden = false;
+    $('.sheet-panel').scrollTop = 0;
+  }
+
   /* ───────────────────────── trocar treino do dia ───────────────────────── */
   function openWorkoutPicker(i) {
     const cur = workoutFor(i);
@@ -643,6 +667,7 @@
       const y = window.scrollY; render(); window.scrollTo(0, y);
       return;
     }
+    if (t.dataset.img !== undefined) { openImage(t.dataset.img); return; }
     if (t.dataset.pickWorkout !== undefined) { openWorkoutPicker(ui.day); return; }
     if (t.dataset.workout) { applyWorkout(+t.dataset.for, t.dataset.workout); return; }
     if (t.dataset.resetOrder !== undefined) {

@@ -177,8 +177,9 @@ def write_manifest() -> int:
     files = sorted(OUT.glob("*.webp")) if OUT.exists() else []
     entries = ",\n".join(f'  "{f.stem}": "imagens/{f.name}"' for f in files)
     MANIFEST.write_text(
-        "/* Gerado por tools/gerar_imagens.py — ilustração de cada exercício (chave = nome sem acentos). */\n"
-        f"window.IMAGENS = {{\n{entries}\n}};\n",
+        "/* Gerado por tools/gerar_imagens.py — ilustração de cada exercício (chave = nome sem acentos).\n"
+        " * Usa self (= window na página) para o service worker também conseguir ler a lista. */\n"
+        f"self.IMAGENS = {{\n{entries}\n}};\n",
         encoding="utf-8",
     )
     return len(files)
