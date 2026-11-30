@@ -1,11 +1,12 @@
 /* Service worker: deixa o app funcionando offline (academia sem sinal).
  * Ao publicar uma nova versão, aumente o número em CACHE. */
-const CACHE = 'treino-v4';
+const CACHE = 'treino-v5';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './plano.js',
+  './equipamento.js',
   './app.js',
   './manifest.webmanifest',
   './icons/apple-touch-icon.png',

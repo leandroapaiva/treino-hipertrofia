@@ -15,6 +15,8 @@
   const CYCLE = PLAN.treinos.filter(t => !t.descanso); // sequência de segunda a sábado
   const REST = PLAN.treinos.find(t => t.descanso);      // domingo
   const TREINO_BY_KEY = Object.fromEntries(PLAN.treinos.map(t => [t.key, t]));
+  const EQUIP = window.EQUIPAMENTO || {};
+  const equipOf = nome => EQUIP[nome] || 'não informado';
   const LEVELS = {
     iniciante: { label: 'Iniciante', help: 'Uma série a menos em cada exercício. Ideal nos primeiros 6 meses de treino — foque em aprender a técnica.' },
     intermediario: { label: 'Intermediário', help: 'Plano padrão. Para quem já treina com regularidade há mais de 6 meses.' },
@@ -226,6 +228,7 @@
           <h3>${esc(v.nome)}</h3>
           ${v.idx ? `<div class="swapped">Derivação de: ${esc(ex.nome)}</div>` : ''}
           <div class="ex-meta">${esc(ex.musc)} · <b>${n} × ${esc(ex.reps)}</b> · descanso&nbsp;${fmtRest(ex.desc)}</div>
+          <div class="equip">Equipamento: <b>${esc(equipOf(v.nome))}</b></div>
         </div>
         ${ex.alts && ex.alts.length ? `<button class="alts-btn" data-alts="${ex.id}" aria-label="Ver derivações de ${esc(ex.nome)}">${ICON_SWAP}<span>Trocar</span></button>` : ''}
       </div>
@@ -486,7 +489,7 @@
     const { ex, pos, isCore } = EX_INDEX[exId];
     const cur = S.swaps[exId] || 0;
     const opt = (i, nome, nota, orig) => `<button class="opt ${cur === i ? 'on' : ''}" data-pick="${exId}" data-i="${i}">
-      <span class="radio"></span><span class="ct"><b>${esc(nome)}${orig ? '<span class="tag-orig">PLANO</span>' : ''}</b><small>${esc(nota)}</small></span>
+      <span class="radio"></span><span class="ct"><b>${esc(nome)}${orig ? '<span class="tag-orig">PLANO</span>' : ''}</b><small><b class="eq">${esc(equipOf(nome))}</b> — ${esc(nota)}</small></span>
     </button>`;
     $('#sheet-body').innerHTML = `
       <h3 id="sheet-title">Derivações</h3>
