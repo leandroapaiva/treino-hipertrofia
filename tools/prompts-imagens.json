@@ -1,0 +1,722 @@
+[
+ {
+  "numero": "001",
+  "nome": "Supino reto com barra",
+  "slug": "supino-reto-com-barra",
+  "derivacao": false
+ },
+ {
+  "numero": "002",
+  "nome": "Supino inclinado com halteres",
+  "slug": "supino-inclinado-com-halteres",
+  "derivacao": false
+ },
+ {
+  "numero": "003",
+  "nome": "Crucifixo na máquina (voador)",
+  "slug": "crucifixo-na-maquina-voador",
+  "derivacao": false
+ },
+ {
+  "numero": "004",
+  "nome": "Desenvolvimento com halteres (sentado)",
+  "slug": "desenvolvimento-com-halteres-sentado",
+  "derivacao": false
+ },
+ {
+  "numero": "005",
+  "nome": "Elevação lateral com halteres",
+  "slug": "elevacao-lateral-com-halteres",
+  "derivacao": false
+ },
+ {
+  "numero": "006",
+  "nome": "Tríceps na polia (barra)",
+  "slug": "triceps-na-polia-barra",
+  "derivacao": false
+ },
+ {
+  "numero": "007",
+  "nome": "Tríceps francês com halter",
+  "slug": "triceps-frances-com-halter",
+  "derivacao": false
+ },
+ {
+  "numero": "008",
+  "nome": "Prancha",
+  "slug": "prancha",
+  "derivacao": false
+ },
+ {
+  "numero": "009",
+  "nome": "Puxada frontal aberta",
+  "slug": "puxada-frontal-aberta",
+  "derivacao": false
+ },
+ {
+  "numero": "010",
+  "nome": "Remada curvada com barra",
+  "slug": "remada-curvada-com-barra",
+  "derivacao": false
+ },
+ {
+  "numero": "011",
+  "nome": "Remada baixa sentado (triângulo)",
+  "slug": "remada-baixa-sentado-triangulo",
+  "derivacao": false
+ },
+ {
+  "numero": "012",
+  "nome": "Pullover na polia alta (braços estendidos)",
+  "slug": "pullover-na-polia-alta-bracos-estendidos",
+  "derivacao": false
+ },
+ {
+  "numero": "013",
+  "nome": "Crucifixo inverso na máquina",
+  "slug": "crucifixo-inverso-na-maquina",
+  "derivacao": false
+ },
+ {
+  "numero": "014",
+  "nome": "Rosca direta com barra",
+  "slug": "rosca-direta-com-barra",
+  "derivacao": false
+ },
+ {
+  "numero": "015",
+  "nome": "Rosca martelo com halteres",
+  "slug": "rosca-martelo-com-halteres",
+  "derivacao": false
+ },
+ {
+  "numero": "016",
+  "nome": "Elevação de pernas (abdominal infra)",
+  "slug": "elevacao-de-pernas-abdominal-infra",
+  "derivacao": false
+ },
+ {
+  "numero": "017",
+  "nome": "Agachamento livre com barra",
+  "slug": "agachamento-livre-com-barra",
+  "derivacao": false
+ },
+ {
+  "numero": "018",
+  "nome": "Leg press 45°",
+  "slug": "leg-press-45",
+  "derivacao": false
+ },
+ {
+  "numero": "019",
+  "nome": "Afundo / passada com halteres",
+  "slug": "afundo-passada-com-halteres",
+  "derivacao": false
+ },
+ {
+  "numero": "020",
+  "nome": "Cadeira extensora",
+  "slug": "cadeira-extensora",
+  "derivacao": false
+ },
+ {
+  "numero": "021",
+  "nome": "Mesa flexora",
+  "slug": "mesa-flexora",
+  "derivacao": false
+ },
+ {
+  "numero": "022",
+  "nome": "Panturrilha em pé (máquina)",
+  "slug": "panturrilha-em-pe-maquina",
+  "derivacao": false
+ },
+ {
+  "numero": "023",
+  "nome": "Prancha lateral",
+  "slug": "prancha-lateral",
+  "derivacao": false
+ },
+ {
+  "numero": "024",
+  "nome": "Desenvolvimento no Smith (sentado)",
+  "slug": "desenvolvimento-no-smith-sentado",
+  "derivacao": false
+ },
+ {
+  "numero": "025",
+  "nome": "Supino reto com halteres",
+  "slug": "supino-reto-com-halteres",
+  "derivacao": false
+ },
+ {
+  "numero": "026",
+  "nome": "Elevação lateral na polia (unilateral)",
+  "slug": "elevacao-lateral-na-polia-unilateral",
+  "derivacao": false
+ },
+ {
+  "numero": "027",
+  "nome": "Crossover (polia baixa → alta)",
+  "slug": "crossover-polia-baixa-alta",
+  "derivacao": false
+ },
+ {
+  "numero": "028",
+  "nome": "Mergulho nas paralelas",
+  "slug": "mergulho-nas-paralelas",
+  "derivacao": false
+ },
+ {
+  "numero": "029",
+  "nome": "Tríceps na polia com corda",
+  "slug": "triceps-na-polia-com-corda",
+  "derivacao": false
+ },
+ {
+  "numero": "030",
+  "nome": "Tríceps testa com barra W",
+  "slug": "triceps-testa-com-barra-w",
+  "derivacao": false
+ },
+ {
+  "numero": "031",
+  "nome": "Abdominal na polia (ajoelhado)",
+  "slug": "abdominal-na-polia-ajoelhado",
+  "derivacao": false
+ },
+ {
+  "numero": "032",
+  "nome": "Barra fixa supinada (ou graviton)",
+  "slug": "barra-fixa-supinada-ou-graviton",
+  "derivacao": false
+ },
+ {
+  "numero": "033",
+  "nome": "Remada cavalinho (T-bar)",
+  "slug": "remada-cavalinho-t-bar",
+  "derivacao": false
+ },
+ {
+  "numero": "034",
+  "nome": "Remada unilateral com halter (serrote)",
+  "slug": "remada-unilateral-com-halter-serrote",
+  "derivacao": false
+ },
+ {
+  "numero": "035",
+  "nome": "Face pull na polia (corda)",
+  "slug": "face-pull-na-polia-corda",
+  "derivacao": false
+ },
+ {
+  "numero": "036",
+  "nome": "Encolhimento com halteres",
+  "slug": "encolhimento-com-halteres",
+  "derivacao": false
+ },
+ {
+  "numero": "037",
+  "nome": "Rosca Scott (barra W ou máquina)",
+  "slug": "rosca-scott-barra-w-ou-maquina",
+  "derivacao": false
+ },
+ {
+  "numero": "038",
+  "nome": "Rosca inclinada com halteres",
+  "slug": "rosca-inclinada-com-halteres",
+  "derivacao": false
+ },
+ {
+  "numero": "039",
+  "nome": "Stiff com barra",
+  "slug": "stiff-com-barra",
+  "derivacao": false
+ },
+ {
+  "numero": "040",
+  "nome": "Elevação pélvica (hip thrust) com barra",
+  "slug": "elevacao-pelvica-hip-thrust-com-barra",
+  "derivacao": false
+ },
+ {
+  "numero": "041",
+  "nome": "Leg press com pés altos",
+  "slug": "leg-press-com-pes-altos",
+  "derivacao": false
+ },
+ {
+  "numero": "042",
+  "nome": "Cadeira flexora",
+  "slug": "cadeira-flexora",
+  "derivacao": false
+ },
+ {
+  "numero": "043",
+  "nome": "Cadeira abdutora",
+  "slug": "cadeira-abdutora",
+  "derivacao": false
+ },
+ {
+  "numero": "044",
+  "nome": "Panturrilha sentado",
+  "slug": "panturrilha-sentado",
+  "derivacao": false
+ },
+ {
+  "numero": "045",
+  "nome": "Abdominal supra (crunch)",
+  "slug": "abdominal-supra-crunch",
+  "derivacao": false
+ },
+ {
+  "numero": "046",
+  "nome": "Supino reto na máquina",
+  "slug": "supino-reto-na-maquina",
+  "derivacao": true
+ },
+ {
+  "numero": "047",
+  "nome": "Supino reto no Smith",
+  "slug": "supino-reto-no-smith",
+  "derivacao": true
+ },
+ {
+  "numero": "048",
+  "nome": "Supino inclinado com barra",
+  "slug": "supino-inclinado-com-barra",
+  "derivacao": true
+ },
+ {
+  "numero": "049",
+  "nome": "Supino inclinado na máquina",
+  "slug": "supino-inclinado-na-maquina",
+  "derivacao": true
+ },
+ {
+  "numero": "050",
+  "nome": "Supino inclinado no Smith",
+  "slug": "supino-inclinado-no-smith",
+  "derivacao": true
+ },
+ {
+  "numero": "051",
+  "nome": "Crossover (polia alta)",
+  "slug": "crossover-polia-alta",
+  "derivacao": true
+ },
+ {
+  "numero": "052",
+  "nome": "Crucifixo com halteres no banco reto",
+  "slug": "crucifixo-com-halteres-no-banco-reto",
+  "derivacao": true
+ },
+ {
+  "numero": "053",
+  "nome": "Desenvolvimento na máquina",
+  "slug": "desenvolvimento-na-maquina",
+  "derivacao": true
+ },
+ {
+  "numero": "054",
+  "nome": "Desenvolvimento no Smith",
+  "slug": "desenvolvimento-no-smith",
+  "derivacao": true
+ },
+ {
+  "numero": "055",
+  "nome": "Arnold press",
+  "slug": "arnold-press",
+  "derivacao": true
+ },
+ {
+  "numero": "056",
+  "nome": "Elevação lateral na máquina",
+  "slug": "elevacao-lateral-na-maquina",
+  "derivacao": true
+ },
+ {
+  "numero": "057",
+  "nome": "Tríceps na máquina",
+  "slug": "triceps-na-maquina",
+  "derivacao": true
+ },
+ {
+  "numero": "058",
+  "nome": "Mergulho no banco",
+  "slug": "mergulho-no-banco",
+  "derivacao": true
+ },
+ {
+  "numero": "059",
+  "nome": "Tríceps overhead na polia (corda)",
+  "slug": "triceps-overhead-na-polia-corda",
+  "derivacao": true
+ },
+ {
+  "numero": "060",
+  "nome": "Prancha com joelhos apoiados",
+  "slug": "prancha-com-joelhos-apoiados",
+  "derivacao": true
+ },
+ {
+  "numero": "061",
+  "nome": "Roda abdominal (ab wheel)",
+  "slug": "roda-abdominal-ab-wheel",
+  "derivacao": true
+ },
+ {
+  "numero": "062",
+  "nome": "Barra fixa (ou graviton)",
+  "slug": "barra-fixa-ou-graviton",
+  "derivacao": true
+ },
+ {
+  "numero": "063",
+  "nome": "Puxada com triângulo (pegada neutra)",
+  "slug": "puxada-com-triangulo-pegada-neutra",
+  "derivacao": true
+ },
+ {
+  "numero": "064",
+  "nome": "Puxada unilateral na polia",
+  "slug": "puxada-unilateral-na-polia",
+  "derivacao": true
+ },
+ {
+  "numero": "065",
+  "nome": "Remada na máquina com apoio no peito",
+  "slug": "remada-na-maquina-com-apoio-no-peito",
+  "derivacao": true
+ },
+ {
+  "numero": "066",
+  "nome": "Remada curvada com halteres",
+  "slug": "remada-curvada-com-halteres",
+  "derivacao": true
+ },
+ {
+  "numero": "067",
+  "nome": "Remada sentada na máquina",
+  "slug": "remada-sentada-na-maquina",
+  "derivacao": true
+ },
+ {
+  "numero": "068",
+  "nome": "Pullover com halter no banco",
+  "slug": "pullover-com-halter-no-banco",
+  "derivacao": true
+ },
+ {
+  "numero": "069",
+  "nome": "Crucifixo inverso com halteres (inclinado)",
+  "slug": "crucifixo-inverso-com-halteres-inclinado",
+  "derivacao": true
+ },
+ {
+  "numero": "070",
+  "nome": "Rosca direta com barra W",
+  "slug": "rosca-direta-com-barra-w",
+  "derivacao": true
+ },
+ {
+  "numero": "071",
+  "nome": "Rosca na polia baixa",
+  "slug": "rosca-na-polia-baixa",
+  "derivacao": true
+ },
+ {
+  "numero": "072",
+  "nome": "Rosca alternada com halteres",
+  "slug": "rosca-alternada-com-halteres",
+  "derivacao": true
+ },
+ {
+  "numero": "073",
+  "nome": "Rosca martelo na polia com corda",
+  "slug": "rosca-martelo-na-polia-com-corda",
+  "derivacao": true
+ },
+ {
+  "numero": "074",
+  "nome": "Rosca cruzada (cross body)",
+  "slug": "rosca-cruzada-cross-body",
+  "derivacao": true
+ },
+ {
+  "numero": "075",
+  "nome": "Abdominal infra no banco declinado",
+  "slug": "abdominal-infra-no-banco-declinado",
+  "derivacao": true
+ },
+ {
+  "numero": "076",
+  "nome": "Elevação de joelhos na barra fixa",
+  "slug": "elevacao-de-joelhos-na-barra-fixa",
+  "derivacao": true
+ },
+ {
+  "numero": "077",
+  "nome": "Agachamento no Smith",
+  "slug": "agachamento-no-smith",
+  "derivacao": true
+ },
+ {
+  "numero": "078",
+  "nome": "Agachamento no hack",
+  "slug": "agachamento-no-hack",
+  "derivacao": true
+ },
+ {
+  "numero": "079",
+  "nome": "Agachamento goblet com halter",
+  "slug": "agachamento-goblet-com-halter",
+  "derivacao": true
+ },
+ {
+  "numero": "080",
+  "nome": "Leg press horizontal",
+  "slug": "leg-press-horizontal",
+  "derivacao": true
+ },
+ {
+  "numero": "081",
+  "nome": "Hack machine",
+  "slug": "hack-machine",
+  "derivacao": true
+ },
+ {
+  "numero": "082",
+  "nome": "Agachamento búlgaro",
+  "slug": "agachamento-bulgaro",
+  "derivacao": true
+ },
+ {
+  "numero": "083",
+  "nome": "Afundo no Smith",
+  "slug": "afundo-no-smith",
+  "derivacao": true
+ },
+ {
+  "numero": "084",
+  "nome": "Cadeira extensora unilateral",
+  "slug": "cadeira-extensora-unilateral",
+  "derivacao": true
+ },
+ {
+  "numero": "085",
+  "nome": "Agachamento sissy",
+  "slug": "agachamento-sissy",
+  "derivacao": true
+ },
+ {
+  "numero": "086",
+  "nome": "Flexora em pé unilateral",
+  "slug": "flexora-em-pe-unilateral",
+  "derivacao": true
+ },
+ {
+  "numero": "087",
+  "nome": "Panturrilha no leg press",
+  "slug": "panturrilha-no-leg-press",
+  "derivacao": true
+ },
+ {
+  "numero": "088",
+  "nome": "Panturrilha no Smith com step",
+  "slug": "panturrilha-no-smith-com-step",
+  "derivacao": true
+ },
+ {
+  "numero": "089",
+  "nome": "Prancha lateral com joelhos apoiados",
+  "slug": "prancha-lateral-com-joelhos-apoiados",
+  "derivacao": true
+ },
+ {
+  "numero": "090",
+  "nome": "Pallof press na polia",
+  "slug": "pallof-press-na-polia",
+  "derivacao": true
+ },
+ {
+  "numero": "091",
+  "nome": "Desenvolvimento militar com barra (em pé)",
+  "slug": "desenvolvimento-militar-com-barra-em-pe",
+  "derivacao": true
+ },
+ {
+  "numero": "092",
+  "nome": "Desenvolvimento com halteres",
+  "slug": "desenvolvimento-com-halteres",
+  "derivacao": true
+ },
+ {
+  "numero": "093",
+  "nome": "Flexão de braço (com anilha nas costas)",
+  "slug": "flexao-de-braco-com-anilha-nas-costas",
+  "derivacao": true
+ },
+ {
+  "numero": "094",
+  "nome": "Crucifixo inclinado com halteres",
+  "slug": "crucifixo-inclinado-com-halteres",
+  "derivacao": true
+ },
+ {
+  "numero": "095",
+  "nome": "Voador (peck deck)",
+  "slug": "voador-peck-deck",
+  "derivacao": true
+ },
+ {
+  "numero": "096",
+  "nome": "Mergulho no graviton (assistido)",
+  "slug": "mergulho-no-graviton-assistido",
+  "derivacao": true
+ },
+ {
+  "numero": "097",
+  "nome": "Mergulho na máquina",
+  "slug": "mergulho-na-maquina",
+  "derivacao": true
+ },
+ {
+  "numero": "098",
+  "nome": "Tríceps na polia com barra V",
+  "slug": "triceps-na-polia-com-barra-v",
+  "derivacao": true
+ },
+ {
+  "numero": "099",
+  "nome": "Tríceps unilateral com pegada invertida",
+  "slug": "triceps-unilateral-com-pegada-invertida",
+  "derivacao": true
+ },
+ {
+  "numero": "100",
+  "nome": "Abdominal na máquina",
+  "slug": "abdominal-na-maquina",
+  "derivacao": true
+ },
+ {
+  "numero": "101",
+  "nome": "Abdominal supra no solo",
+  "slug": "abdominal-supra-no-solo",
+  "derivacao": true
+ },
+ {
+  "numero": "102",
+  "nome": "Puxada supinada na polia",
+  "slug": "puxada-supinada-na-polia",
+  "derivacao": true
+ },
+ {
+  "numero": "103",
+  "nome": "Graviton (barra assistida)",
+  "slug": "graviton-barra-assistida",
+  "derivacao": true
+ },
+ {
+  "numero": "104",
+  "nome": "Remada unilateral na máquina",
+  "slug": "remada-unilateral-na-maquina",
+  "derivacao": true
+ },
+ {
+  "numero": "105",
+  "nome": "Remada baixa unilateral na polia",
+  "slug": "remada-baixa-unilateral-na-polia",
+  "derivacao": true
+ },
+ {
+  "numero": "106",
+  "nome": "Crucifixo inverso com halteres",
+  "slug": "crucifixo-inverso-com-halteres",
+  "derivacao": true
+ },
+ {
+  "numero": "107",
+  "nome": "Encolhimento com barra",
+  "slug": "encolhimento-com-barra",
+  "derivacao": true
+ },
+ {
+  "numero": "108",
+  "nome": "Encolhimento no Smith",
+  "slug": "encolhimento-no-smith",
+  "derivacao": true
+ },
+ {
+  "numero": "109",
+  "nome": "Rosca Scott unilateral com halter",
+  "slug": "rosca-scott-unilateral-com-halter",
+  "derivacao": true
+ },
+ {
+  "numero": "110",
+  "nome": "Rosca concentrada",
+  "slug": "rosca-concentrada",
+  "derivacao": true
+ },
+ {
+  "numero": "111",
+  "nome": "Rosca na polia de costas (bayesian)",
+  "slug": "rosca-na-polia-de-costas-bayesian",
+  "derivacao": true
+ },
+ {
+  "numero": "112",
+  "nome": "Stiff com halteres",
+  "slug": "stiff-com-halteres",
+  "derivacao": true
+ },
+ {
+  "numero": "113",
+  "nome": "Levantamento terra romeno no Smith",
+  "slug": "levantamento-terra-romeno-no-smith",
+  "derivacao": true
+ },
+ {
+  "numero": "114",
+  "nome": "Elevação pélvica na máquina",
+  "slug": "elevacao-pelvica-na-maquina",
+  "derivacao": true
+ },
+ {
+  "numero": "115",
+  "nome": "Elevação pélvica no Smith",
+  "slug": "elevacao-pelvica-no-smith",
+  "derivacao": true
+ },
+ {
+  "numero": "116",
+  "nome": "Ponte de glúteo com halter",
+  "slug": "ponte-de-gluteo-com-halter",
+  "derivacao": true
+ },
+ {
+  "numero": "117",
+  "nome": "Agachamento sumô com halter",
+  "slug": "agachamento-sumo-com-halter",
+  "derivacao": true
+ },
+ {
+  "numero": "118",
+  "nome": "Abdução na polia (em pé)",
+  "slug": "abducao-na-polia-em-pe",
+  "derivacao": true
+ },
+ {
+  "numero": "119",
+  "nome": "Abdução com mini band",
+  "slug": "abducao-com-mini-band",
+  "derivacao": true
+ },
+ {
+  "numero": "120",
+  "nome": "Panturrilha em pé",
+  "slug": "panturrilha-em-pe",
+  "derivacao": true
+ }
+]
