@@ -263,9 +263,10 @@
       const doneAll = (keys) => keys.every(k => st.done[k]);
       const exDone = (ex, pos, core) => { const a = st.done[ex.id] || []; return Array.from({ length: setsFor(ex, pos, core) }, (_, i) => !!a[i]).every(Boolean); };
       let step = 1;
-      html += block(step++, 'Aquecimento', '5–10 min',
+      const warmDone = doneAll(d.aquecimento.map((_, i) => 'w' + i));
+      html += block(step++, 'Aquecimento', `5–10 min <button class="skip-btn" data-skip-warm>${warmDone ? 'Desfazer' : 'Pular'}</button>`,
         `<div class="list">${d.aquecimento.map((it, i) => checkItem('w' + i, it, st)).join('')}</div>`,
-        doneAll(d.aquecimento.map((_, i) => 'w' + i)));
+        warmDone);
       let num = 1;
       html += block(step++, 'Treino principal', 'pesados → leves',
         d.exercicios.map((ex, pos) => exerciseCard(ex, num++, pos, false, st)).join(''),
@@ -618,6 +619,17 @@
     if (!t) return;
     const d = workoutFor(ui.day);
 
+    if (t.dataset.skipWarm !== undefined) {
+      const st = touchDay(ui.day);
+      const keys = d.aquecimento.map((_, i) => 'w' + i);
+      const on = !keys.every(k => st.done[k]);
+      keys.forEach(k => { st.done[k] = on; });
+      if (!on) st.finished = false;
+      save();
+      toast(on ? 'Aquecimento pulado' : 'Aquecimento reativado');
+      const y = window.scrollY; render(); window.scrollTo(0, y);
+      return;
+    }
     if (t.dataset.pickWorkout !== undefined) { openWorkoutPicker(ui.day); return; }
     if (t.dataset.workout) { applyWorkout(+t.dataset.for, t.dataset.workout); return; }
     if (t.dataset.resetOrder !== undefined) {
