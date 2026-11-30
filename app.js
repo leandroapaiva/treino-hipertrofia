@@ -267,7 +267,7 @@
       const exDone = (ex, pos, core) => { const a = st.done[ex.id] || []; return Array.from({ length: setsFor(ex, pos, core) }, (_, i) => !!a[i]).every(Boolean); };
       let step = 1;
       const warmDone = doneAll(d.aquecimento.map((_, i) => 'w' + i));
-      html += block(step++, 'Aquecimento', `5–10 min <button class="skip-btn" data-skip-warm>${warmDone ? 'Desfazer' : 'Pular'}</button>`,
+      html += block(step++, 'Aquecimento', `5–10 min <button class="skip-btn" data-skip-block="w">${warmDone ? 'Desfazer' : 'Pular'}</button>`,
         `<div class="list">${d.aquecimento.map((it, i) => checkItem('w' + i, it, st)).join('')}</div>`,
         warmDone);
       let num = 1;
@@ -282,9 +282,10 @@
       if (d.cardio) {
         html += block(step++, 'Cardio leve', '10 min', `<div class="list">${checkItem('cardio', d.cardio, st)}</div>`, !!st.done.cardio);
       }
-      html += block(step++, 'Alongamento', '5 min',
+      const stretchDone = doneAll(d.alongamento.map((_, i) => 's' + i));
+      html += block(step++, 'Alongamento', `5 min <button class="skip-btn" data-skip-block="s">${stretchDone ? 'Desfazer' : 'Pular'}</button>`,
         `<div class="list">${d.alongamento.map((it, i) => checkItem('s' + i, it, st)).join('')}</div>`,
-        doneAll(d.alongamento.map((_, i) => 's' + i)));
+        stretchDone);
       html += `<button class="finish ${p.finished ? 'is-done' : ''}" data-finish>${p.finished ? '✓ Treino concluído — bom trabalho!' : 'Concluir treino'}</button>`;
     }
 
@@ -319,6 +320,13 @@
       b.classList.toggle('complete', complete);
       const stepEl = $('.step', b);
       if (stepEl) stepEl.textContent = complete ? '✓' : String(i + 1);
+    });
+    // mantém o rótulo Pular/Desfazer certo quando os itens são marcados à mão
+    const dNow = workoutFor(ui.day), stNow = peekDayState(WEEKDAYS[ui.day].key);
+    $$('[data-skip-block]').forEach(b => {
+      const pre = b.dataset.skipBlock;
+      const list = pre === 'w' ? dNow.aquecimento : dNow.alongamento;
+      b.textContent = list.every((_, i) => stNow.done[pre + i]) ? 'Desfazer' : 'Pular';
     });
     $$('.ex').forEach(card => {
       const s = $$('.set', card);
@@ -622,14 +630,16 @@
     if (!t) return;
     const d = workoutFor(ui.day);
 
-    if (t.dataset.skipWarm !== undefined) {
+    if (t.dataset.skipBlock !== undefined) {
+      const pre = t.dataset.skipBlock;                       // 'w' = aquecimento, 's' = alongamento
+      const items = pre === 'w' ? d.aquecimento : d.alongamento;
       const st = touchDay(ui.day);
-      const keys = d.aquecimento.map((_, i) => 'w' + i);
+      const keys = items.map((_, i) => pre + i);
       const on = !keys.every(k => st.done[k]);
       keys.forEach(k => { st.done[k] = on; });
       if (!on) st.finished = false;
       save();
-      toast(on ? 'Aquecimento pulado' : 'Aquecimento reativado');
+      toast(`${pre === 'w' ? 'Aquecimento' : 'Alongamento'} ${on ? 'pulado' : 'reativado'}`);
       const y = window.scrollY; render(); window.scrollTo(0, y);
       return;
     }
