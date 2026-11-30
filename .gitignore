@@ -1,3 +1,10 @@
+# chaves de API — NUNCA enviar para o GitHub
+.env
+.env.*
+
+# imagens originais do ChatGPT (grandes); só as convertidas em imagens/ vão para o site
+imagens-chatgpt/
+
 # configurações locais do editor/assistente
 .claude/
 __pycache__/
