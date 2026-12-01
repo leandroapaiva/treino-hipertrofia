@@ -3,7 +3,7 @@
 
   const PLAN = window.PLANO;
   const STORE_KEY = 'treino-hipertrofia:v1';
-  const APP_VERSION = 'v10'; // manter igual ao CACHE do sw.js ('treino-v10')
+  const APP_VERSION = 'v11'; // manter igual ao CACHE do sw.js ('treino-v11')
   const WEEKDAYS = [
     { key: 'seg', nome: 'Segunda', curto: 'SEG' },
     { key: 'ter', nome: 'Terça', curto: 'TER' },
@@ -601,9 +601,12 @@
   function openAlts(exId) {
     const { ex, pos, isCore } = EX_INDEX[exId];
     const cur = S.swaps[exId] || 0;
-    const opt = (i, nome, nota, orig) => `<button class="opt ${cur === i ? 'on' : ''}" data-pick="${exId}" data-i="${i}">
-      <span class="radio"></span><span class="ct"><b>${esc(nome)}${orig ? '<span class="tag-orig">PLANO</span>' : ''}</b><small><b class="eq">${esc(equipOf(nome))}</b> — ${esc(nota)}</small></span>
+    const opt = (i, nome, nota, orig) => {
+      const img = imgOf(nome);
+      return `<button class="opt ${cur === i ? 'on' : ''}" data-pick="${exId}" data-i="${i}">
+      <span class="radio"></span>${img ? `<img class="opt-img" src="${img}" alt="" loading="lazy" decoding="async" width="54" height="72">` : ''}<span class="ct"><b>${esc(nome)}${orig ? '<span class="tag-orig">PLANO</span>' : ''}</b><small><b class="eq">${esc(equipOf(nome))}</b> — ${esc(nota)}</small></span>
     </button>`;
+    };
     $('#sheet-body').innerHTML = `
       <h3 id="sheet-title">Derivações</h3>
       <p class="sub">Aparelho ocupado ou quer variar? Escolha outra versão — mesmo músculo, mesmas séries (${setsFor(ex, pos, isCore)} × ${esc(ex.reps)}).</p>

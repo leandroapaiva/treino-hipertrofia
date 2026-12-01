@@ -373,6 +373,10 @@ body.rest-over::after {
 .opt { display: flex; width: 100%; text-align: left; gap: 12px; align-items: center; padding: 13px 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); margin-bottom: 8px; }
 .opt .ct b { font-size: 15.5px; }
 .opt.on { border-color: var(--accent); background: var(--accent-soft); }
+.opt-img {
+  flex: none; width: 54px; height: 72px; border-radius: 10px; object-fit: cover;
+  background: #ecd9b4; border: 1px solid var(--line);
+}
 .radio { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #3a424e; display: grid; place-items: center; }
 .opt.on .radio { border-color: var(--accent); }
 .opt.on .radio::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
