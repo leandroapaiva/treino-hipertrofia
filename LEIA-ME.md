@@ -66,6 +66,8 @@ Para testar no computador: `python -m http.server 5317` nesta pasta e abra http:
 3. Rode `python tools/importar_imagens.py`: converte para WebP em `imagens/` e atualiza `imagens.js`.
 4. Aumente a versão em `sw.js` e publique. O app mostra a miniatura no cartão e a imagem ampliada ao tocar; exercícios sem imagem continuam com o número.
 
+**Robô (automático):** `python tools/rpa_chatgpt.py` faz os passos 1–2 sozinho, cartão por cartão (a partir do 035; use `--inicio`, `--fim` ou `--so N`). Ele abre um Chrome separado: faça login no ChatGPT nessa janela, abra a conversa das ilustrações e aperte Enter no terminal. Cada imagem é salva como `NNN.png` e o cartão é marcado como Feito na página de prompts dessa janela. Cartões que já têm imagem são pulados, então pode parar (Ctrl+C) e continuar depois. Registro em `imagens-chatgpt/rpa.log`.
+
 ---
 
 Plano orientativo. Não substitui a orientação de um profissional de educação física ou de saúde.
