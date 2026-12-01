@@ -1,6 +1,6 @@
 /* Service worker: deixa o app funcionando offline (academia sem sinal).
  * Ao publicar uma nova versão, aumente o número em CACHE. */
-const CACHE = 'treino-v7';
+const CACHE = 'treino-v8';
 try { importScripts('imagens.js'); } catch { /* sem lista de imagens */ }
 const IMAGES = Object.values(self.IMAGENS || {}).map(p => './' + p);
 const ASSETS = [
