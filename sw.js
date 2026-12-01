@@ -1,6 +1,6 @@
 /* Service worker: deixa o app funcionando offline (academia sem sinal) e se atualizando sozinho.
  * Ao publicar uma nova versão, aumente o número em CACHE e em APP_VERSION (app.js). */
-const CACHE = 'treino-v12';
+const CACHE = 'treino-v13';
 try { importScripts('imagens.js'); } catch { /* sem lista de imagens */ }
 const IMAGES = Object.values(self.IMAGENS || {}).map(p => './' + p);
 const ASSETS = [
