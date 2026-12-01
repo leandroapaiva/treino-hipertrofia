@@ -3,6 +3,7 @@
 
   const PLAN = window.PLANO;
   const STORE_KEY = 'treino-hipertrofia:v1';
+  const APP_VERSION = 'v10'; // manter igual ao CACHE do sw.js ('treino-v10')
   const WEEKDAYS = [
     { key: 'seg', nome: 'Segunda', curto: 'SEG' },
     { key: 'ter', nome: 'Terça', curto: 'TER' },
@@ -575,13 +576,16 @@
         <label class="switch-row"><input type="checkbox" switch data-health-auto ${S.health.auto ? 'checked' : ''}><span>Enviar automaticamente ao concluir o treino</span></label>
         <p class="seg-help">Usa um atalho do app Atalhos, configurado uma vez. Sem isso ligado, dá para enviar à mão no fim de cada treino.</p>
         <div class="btn-row"><button class="btn" data-health-help>Como configurar o atalho</button></div>
+        <p style="margin:18px 0 6px">Atualização</p>
+        <p class="seg-help" style="margin-top:0">Versão instalada: <b>${APP_VERSION}</b>. Com internet, o app se atualiza sozinho ao abrir. Se algo parecer desatualizado, force:</p>
+        <div class="btn-row"><button class="btn" data-force-update>Forçar atualização</button></div>
         <div class="btn-row">
           <button class="btn" data-reset-week>Zerar checks da semana</button>
           <button class="btn danger" data-reset-all>Apagar todos os dados</button>
         </div>
       </section>
 
-      <p class="disclaimer">Plano orientativo de hipertrofia. Não substitui a orientação de um profissional de educação física ou de saúde.</p>
+      <p class="disclaimer">Plano orientativo de hipertrofia. Não substitui a orientação de um profissional de educação física ou de saúde. · Versão ${APP_VERSION}</p>
     `;
   }
 
@@ -756,6 +760,7 @@
   /* ───────────────────────── cronômetro de descanso ───────────────────────── */
   const T = { end: 0, total: 0, raf: 0, title: '', endedAt: 0, wake: null, audio: null, alarm: 0 };
   const ALARM_MS = 15000; // o aviso repete até um toque na tela ou por 15 s
+  const UPD = { pending: false, reloading: false };
 
   function unlockAudio() {
     try {
@@ -815,6 +820,7 @@
     T.end = 0;
     $('#timer').hidden = true;
     keepAwake(false);
+    if (UPD.pending) { UPD.pending = false; setTimeout(() => location.reload(), 400); } // atualização que esperou o descanso
   }
   function tick() {
     if (!T.end) return;
@@ -862,6 +868,7 @@
       return;
     }
     if (t.dataset.health !== undefined) { sendToHealth(ui.day); return; }
+    if (t.dataset.forceUpdate !== undefined) { forceUpdate(); return; }
     if (t.dataset.healthHelp !== undefined) { openHealthHelp(); return; }
     if (t.dataset.img !== undefined) { openImage(t.dataset.img); return; }
     if (t.dataset.pickWorkout !== undefined) { openWorkoutPicker(ui.day); return; }
@@ -1016,8 +1023,50 @@
 
   render();
 
-  /* ───────────────────────── offline (service worker) ───────────────────────── */
+  /* ───────────────────────── offline + atualização automática (service worker) ───────────────────────── */
+  function applyUpdate() {
+    if (T.end) { UPD.pending = true; toast('Nova versão baixada — aplica ao fim do descanso'); return; }
+    toast('Atualizando para a versão nova…');
+    setTimeout(() => location.reload(), 600);
+  }
+
+  /** Botão "Forçar atualização": baixa tudo de novo do servidor. Cargas, checks e ajustes ficam salvos. */
+  async function forceUpdate() {
+    if (!navigator.onLine) { toast('Sem internet — conecte para atualizar'); return; }
+    toast('Baixando a versão mais nova…');
+    try {
+      const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+      if (reg) {
+        await reg.update(); // se houver sw.js novo, ele instala e a página recarrega sozinha
+        const sw = reg.active;
+        if (sw) {
+          // pede ao service worker para baixar tudo de novo (já guardando para o offline)
+          await new Promise(resolve => {
+            const done = () => { navigator.serviceWorker.removeEventListener('message', onMsg); resolve(); };
+            const onMsg = ev => { if (ev.data === 'refreshed') done(); };
+            navigator.serviceWorker.addEventListener('message', onMsg);
+            sw.postMessage('refresh');
+            setTimeout(done, 30000);
+          });
+        }
+      }
+    } catch { /* recarrega mesmo assim */ }
+    location.reload();
+  }
+
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // primeira instalação não precisa recarregar; troca de versão sim
+      if (!hadController || UPD.reloading) return;
+      UPD.reloading = true;
+      applyUpdate();
+    });
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    // No iPhone o app costuma ser "retomado" sem recarregar: ao voltar para ele, procura versão nova.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+    });
   }
 })();
