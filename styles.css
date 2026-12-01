@@ -136,6 +136,23 @@ h1, h2, h3, p { margin: 0; }
 .fb > span { font-size: 13.5px; font-weight: 700; color: var(--text); margin-right: 2px; }
 .fb-btn { padding: 8px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-size: 13.5px; font-weight: 700; color: var(--muted); }
 .fb-btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+/* Tipo de carga: única x pirâmide */
+.mode-row { flex-basis: 100%; display: flex; align-items: center; gap: 8px; }
+.seg.seg-sm { flex: 1; grid-template-columns: 1fr 1fr; padding: 2px; border-radius: 10px; }
+.seg-sm button { padding: 7px 4px; font-size: 12.5px; border-radius: 8px; }
+.help-btn {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: var(--card-2);
+  color: var(--accent); font-weight: 900; font-size: 15px;
+}
+.pyr { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)); gap: 6px; }
+.pyr-cell { display: flex; flex-direction: column; gap: 3px; }
+.pyr-cell small { color: var(--muted); font-size: 11px; font-weight: 700; padding-left: 2px; }
+.pyr-cell .load { padding: 2px 8px; }
+.pyr-cell .load input { width: 100%; font-size: 16px; }
+.mode-help h4 { margin: 14px 0 6px; font-size: 15.5px; display: flex; align-items: center; gap: 6px; }
+.mode-help ul { margin: 0 0 6px; padding-left: 20px; color: #c9d0d9; font-size: 14.5px; }
+.mode-help li { margin: 5px 0; }
+.mode-help li b { color: var(--text); }
 .advice { flex-basis: 100%; font-size: 13.5px; color: #c9d0d9; background: var(--accent-soft); border-radius: 10px; padding: 7px 10px; }
 .advice b { color: var(--text); }
 .advice.down { background: rgba(255, 181, 71, .12); }
