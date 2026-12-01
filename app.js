@@ -3,7 +3,7 @@
 
   const PLAN = window.PLANO;
   const STORE_KEY = 'treino-hipertrofia:v1';
-  const APP_VERSION = 'v12'; // manter igual ao CACHE do sw.js ('treino-v12')
+  const APP_VERSION = 'v13'; // manter igual ao CACHE do sw.js ('treino-v13')
   const WEEKDAYS = [
     { key: 'seg', nome: 'Segunda', curto: 'SEG' },
     { key: 'ter', nome: 'Terça', curto: 'TER' },
@@ -57,6 +57,7 @@
   S.fb = S.fb || {};           // avaliação de cada exercício por dia: { slug: { 'aaaa-mm-dd': 'facil'|'ok'|'dificil' } }
   S.body = S.body || [];       // peso e medidas: [{ d, peso, cintura, braco, peito, coxa }]
   S.deload = S.deload || [];   // semanas (segunda-feira) marcadas como descarga
+  S.modes = S.modes || {};     // tipo de carga por exercício: { id: 'piramide' } (padrão: carga única)
   const MUSC = window.MUSCULOS || { grupos: [], exercicio: {} };
   const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch { /* sem espaço / modo privado */ } };
 
@@ -158,7 +159,7 @@
     const rec = S.weights[k] || (S.weights[k] = { nome: name, log: [] });
     const i = rec.log.findIndex(e => e.d === today);
     if (isNaN(value) || value <= 0) { if (i >= 0) rec.log.splice(i, 1); }
-    else if (i >= 0) rec.log[i].w = value;
+    else if (i >= 0) { rec.log[i].w = value; delete rec.log[i].sets; }
     else rec.log.push({ d: today, w: value });
     rec.log.sort((a, b) => a.d.localeCompare(b.d));
     if (!rec.log.length) delete S.weights[k];
@@ -196,6 +197,46 @@
     if (f === 'ok') return { w: prev.w, dir: 'same', txt: 'mantenha e tente +1 repetição por série' };
     return { w: prev.w, dir: 'same', txt: 'repita a carga e tente fazer mais repetições' };
   }
+  /* ───────────────────────── pirâmide (carga por série) ───────────────────────── */
+  const modeOf = exId => (S.modes[exId] === 'piramide' ? 'piramide' : 'unica');
+  const loadRound = name => (equipOf(name).toLowerCase().includes('halter') ? 2 : 2.5);
+  /** Salva a carga de cada série; a mais pesada vira a carga do dia (evolução, recordes e sugestão). */
+  function setWeightSets(name, sets) {
+    const clean = sets.map(v => (v > 0 ? v : null));
+    const top = Math.max(0, ...clean.filter(Boolean));
+    const k = slug(name), today = ymd(new Date());
+    const rec = S.weights[k] || (S.weights[k] = { nome: name, log: [] });
+    const i = rec.log.findIndex(e => e.d === today);
+    if (!top) { if (i >= 0) rec.log.splice(i, 1); }
+    else {
+      const entry = { d: today, w: top, sets: clean };
+      if (i >= 0) rec.log[i] = entry; else rec.log.push(entry);
+    }
+    rec.log.sort((a, b) => a.d.localeCompare(b.d));
+    if (!rec.log.length) delete S.weights[k];
+    save();
+    return top;
+  }
+  /** Cargas sugeridas por série: repete o seu padrão da última pirâmide deslocado pela sugestão;
+   *  sem histórico de pirâmide, sobe ~5% por série até a carga sugerida. */
+  function pyramidPlan(name, n, adv) {
+    const rec = weightLog(name);
+    const today = ymd(new Date());
+    const prev = rec && [...rec.log].reverse().find(e => e.d !== today);
+    const top = adv ? adv.w : prev ? prev.w : 0;
+    if (!top) return null;
+    const r = loadRound(name);
+    if (prev && prev.sets && prev.sets.some(Boolean)) {
+      const delta = top - prev.w;
+      return Array.from({ length: n }, (_, i) => {
+        const base = prev.sets[Math.min(i, prev.sets.length - 1)] || prev.w;
+        return Math.max(r, roundTo(isDeload() ? base * 0.6 : base + delta, 0.5));
+      });
+    }
+    return Array.from({ length: n }, (_, i) => Math.max(r, roundTo(top * (1 - 0.05 * (n - 1 - i)), r)));
+  }
+  const fmtLoads = e => (e.sets && e.sets.some(Boolean) ? e.sets.filter(Boolean).map(kg).join(' / ') : kg(e.w));
+
   const bestLoad = (name, exceptDate) => {
     const rec = weightLog(name);
     return rec ? Math.max(0, ...rec.log.filter(e => e.d !== exceptDate).map(e => e.w)) : 0;
@@ -266,12 +307,32 @@
       const adv = loadAdvice(v.nome);
       const best = bestLoad(v.nome);
       const arrow = adv ? { up: '↑', down: '↓', same: '=' }[adv.dir] : '';
+      const pyr = modeOf(ex.id) === 'piramide';
+      const lastTxt = prev
+        ? `Última: <b>${fmtLoads(prev)} kg</b> em ${ddmm(fromYmd(prev.d))}${prevFb ? ` (${FEEDBACK.find(f => f[0] === prevFb)[1].toLowerCase()})` : ''}${best > prev.w ? ` · recorde ${kg(best)} kg` : ''}`
+        : 'Anote a carga para acompanhar sua evolução';
+      const modeRow = `<div class="mode-row">
+          <div class="seg seg-sm" role="radiogroup" aria-label="Tipo de carga">
+            <button role="radio" aria-checked="${!pyr}" class="${pyr ? '' : 'on'}" data-mode="${ex.id}" data-v="unica">Carga única</button>
+            <button role="radio" aria-checked="${pyr}" class="${pyr ? 'on' : ''}" data-mode="${ex.id}" data-v="piramide">Pirâmide</button>
+          </div>
+          <button class="help-btn" data-mode-help aria-label="Como funcionam carga única e pirâmide">?</button>
+        </div>`;
+      let inputs, advTxt = '';
+      if (pyr) {
+        const plan = pyramidPlan(v.nome, n, adv);
+        const vals = todayEntry && todayEntry.sets ? todayEntry.sets : [];
+        inputs = `<div class="pyr">${Array.from({ length: n }, (_, i) => `<label class="pyr-cell"><small>${i + 1}ª série</small><span class="load"><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-wset="${ex.id}" data-i="${i}" value="${vals[i] ? kg(vals[i]) : ''}" placeholder="${plan ? kg(plan[i]) : '—'}"> kg</span></label>`).join('')}</div>`;
+        if (adv && plan) advTxt = `🎯 Hoje: <b>${plan.map(kg).join(' → ')} kg ${arrow}</b> · ${esc(adv.txt)}`;
+      } else {
+        inputs = `<label class="load">Carga <input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-weight="${ex.id}" value="${todayEntry ? kg(todayEntry.w) : ''}" placeholder="${adv ? kg(adv.w) : '—'}"> kg</label>`;
+        if (adv) advTxt = `🎯 Hoje: <b>${kg(adv.w)} kg ${arrow}</b> · ${esc(adv.txt)}`;
+      }
       loadHtml = `<div class="ex-foot">
-        <label class="load">Carga <input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-weight="${ex.id}" value="${todayEntry ? kg(todayEntry.w) : ''}" placeholder="${adv ? kg(adv.w) : '—'}"> kg</label>
-        <span class="last">${prev
-          ? `Última: <b>${kg(prev.w)} kg</b> em ${ddmm(fromYmd(prev.d))}${prevFb ? ` (${FEEDBACK.find(f => f[0] === prevFb)[1].toLowerCase()})` : ''}${best > prev.w ? ` · recorde ${kg(best)} kg` : ''}`
-          : 'Anote a carga para acompanhar sua evolução'}</span>
-        ${adv ? `<div class="advice ${adv.dir}">🎯 Hoje: <b>${kg(adv.w)} kg ${arrow}</b> · ${esc(adv.txt)}</div>` : ''}
+        ${modeRow}
+        ${inputs}
+        <span class="last">${lastTxt}</span>
+        ${advTxt ? `<div class="advice ${adv.dir}">${advTxt}</div>` : ''}
       </div>`;
       const fbNow = (S.fb[slug(v.nome)] || {})[today];
       fbHtml = `<div class="fb" role="group" aria-label="Como foi este exercício?">
@@ -653,7 +714,7 @@
     if (pesos.length) L.push(`⚖️ Peso: ${kg(pesos[pesos.length - 1].peso)} kg${rate ? ` · ritmo ${signed(rate.perWeek, ' kg')}/semana (${fmtPct(rate.pct)})` : ''}`);
     const from = ymd(dateOfDay(0)), to = ymd(dateOfDay(6));
     const loads = Object.entries(S.weights).flatMap(([k, r]) => r.log.filter(e => e.d >= from && e.d <= to).slice(-1)
-      .map(e => `   • ${r.nome}: ${kg(e.w)} kg${(S.fb[k] || {})[e.d] ? ` (${FEEDBACK.find(x => x[0] === S.fb[k][e.d])[1].toLowerCase()})` : ''}`));
+      .map(e => `   • ${r.nome}: ${fmtLoads(e)} kg${e.sets && e.sets.some(Boolean) ? ' (pirâmide)' : ''}${(S.fb[k] || {})[e.d] ? ` (${FEEDBACK.find(x => x[0] === S.fb[k][e.d])[1].toLowerCase()})` : ''}`));
     if (loads.length) { L.push('📈 Cargas da semana:'); L.push(...loads); }
     L.push(`📊 Séries por músculo (feitas/plano): ${MUSC.grupos.map(g => `${g.nome} ${vol[g.key].done}/${vol[g.key].plan}`).join(' · ')}`);
     return L.join('\n');
@@ -793,6 +854,7 @@
           <li>Use a <b>dupla progressão</b>: em um exercício de 3 × 8–10, escolha uma carga que permita 8 repetições.</li>
           <li>Quando conseguir <b>10 repetições em todas as séries</b>, aumente a carga (2–5%, ou 1–2 kg nos halteres) e volte para 8.</li>
           <li>Anote a carga no app em todo treino. Ao terminar as séries, responda <b>“Como foi?”</b> (Pesado / Na medida / Fácil): no treino seguinte o app mostra <b>🎯 a carga sugerida</b> para hoje.</li>
+          <li>Em cada exercício você escolhe <b>Carga única</b> (a mesma em todas as séries, recomendado) ou <b>Pirâmide</b> (a carga sobe a cada série). Toque no <b>?</b> do cartão para ver como funciona cada um.</li>
           <li>Acompanhe em <b>Progresso → Séries por músculo</b> se cada grupo está recebendo volume suficiente na semana (faixas de referência para hipertrofia).</li>
         </ul>
       </section>
@@ -977,6 +1039,37 @@
     }
   }
 
+  function openModeHelp() {
+    $('#sheet-body').innerHTML = `
+      <h3 id="sheet-title">Carga única ou pirâmide?</h3>
+      <p class="sub">Você escolhe em cada exercício, no próprio cartão, e pode trocar quando quiser.</p>
+      <div class="mode-help">
+        <h4>Carga única (séries retas) <span class="tag-orig">RECOMENDADO</span></h4>
+        <ul>
+          <li>A mesma carga em todas as séries de trabalho. Ex.: <b>4 × 60 kg</b>.</li>
+          <li>Todas as séries ficam perto da falha (1–2 repetições sobrando): é o que mais estimula o músculo a crescer.</li>
+          <li>Evoluir é simples: quando fizer o topo da faixa (ex.: 8 de 6–8) em todas as séries, a carga sobe.</li>
+          <li>O “esquenta” com carga leve já vem antes, nas séries de aproximação do aquecimento.</li>
+        </ul>
+        <h4>Pirâmide crescente</h4>
+        <ul>
+          <li>A carga sobe a cada série. Ex.: <b>50 → 55 → 57,5 → 60 kg</b> (cerca de 5–10% por série).</li>
+          <li>Mais repetições nas séries leves e menos na pesada, sempre dentro da faixa do exercício. Nas primeiras, pare com 3–4 repetições sobrando; na última, com 1–2.</li>
+          <li>Boa para exercícios pesados (supino, agachamento, leg press) se você gosta de “ir sentindo” a carga — ou quando a 1ª série sai fácil demais.</li>
+          <li>Anote a carga de cada série. A <b>última, a mais pesada</b>, é a que conta na evolução, nos recordes e na sugestão do próximo treino.</li>
+        </ul>
+        <h4>Como o app sugere a carga</h4>
+        <ul>
+          <li>Ao terminar as séries, responda <b>“Como foi?”</b>: <b>Fácil</b> → sobe; <b>Na medida</b> → mantém e busca +1 repetição; <b>Pesado</b> → mantém (pesado 2× seguidas → reduz ~10%).</li>
+          <li>Na pirâmide, a sugestão repete o seu padrão de subida e desloca todas as séries juntas.</li>
+        </ul>
+      </div>
+      <button class="btn sheet-close" data-close-sheet>Entendi</button>
+    `;
+    $('#sheet').hidden = false;
+    $('.sheet-panel').scrollTop = 0;
+  }
+
   function openHealthHelp() {
     S.health.helpSeen = true; save();
     $('#sheet-body').innerHTML = `
@@ -1154,6 +1247,16 @@
     if (t.dataset.health !== undefined) { sendToHealth(ui.day); return; }
     if (t.dataset.forceUpdate !== undefined) { forceUpdate(); return; }
 
+    // tipo de carga do exercício: única ou pirâmide
+    if (t.dataset.mode !== undefined) {
+      if (t.dataset.v === 'piramide') S.modes[t.dataset.mode] = 'piramide'; else delete S.modes[t.dataset.mode];
+      save();
+      const y = window.scrollY; render(); window.scrollTo(0, y);
+      toast(t.dataset.v === 'piramide' ? 'Pirâmide: anote a carga de cada série' : 'Carga única: a mesma carga em todas as séries');
+      return;
+    }
+    if (t.dataset.modeHelp !== undefined) { openModeHelp(); return; }
+
     // avaliação do exercício → sugestão de carga na próxima vez
     if (t.dataset.fb !== undefined) {
       const { ex } = EX_INDEX[t.dataset.fb];
@@ -1309,6 +1412,16 @@
       else { S.deload = S.deload.filter(w => w !== weekKey()); S.deloadDismissed = weekKey(); }
       save();
       toast(inp.checked ? 'Semana de descarga ativada' : 'Descarga desligada');
+      return;
+    }
+    if (inp.dataset.wset) {
+      const { ex } = EX_INDEX[inp.dataset.wset];
+      const name = variant(ex).nome;
+      const v = parseNum(inp.value);
+      inp.value = isNaN(v) || v <= 0 ? '' : kg(v);
+      const prevBest = bestLoad(name, ymd(new Date()));
+      const top = setWeightSets(name, $$('[data-wset]', inp.closest('.ex')).map(x => parseNum(x.value)));
+      if (v > 0) toast(prevBest > 0 && v === top && top > prevBest ? `🏆 Novo recorde: ${kg(top)} kg!` : `${+inp.dataset.i + 1}ª série: ${kg(v)} kg`);
       return;
     }
     if (inp.id === 'import-file') {
