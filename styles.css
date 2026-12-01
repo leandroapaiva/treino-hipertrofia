@@ -128,7 +128,26 @@ h1, h2, h3, p { margin: 0; }
   content: "AGORA"; position: absolute; top: -9px; left: 14px; background: var(--accent); color: var(--accent-ink);
   font-size: 10.5px; font-weight: 900; letter-spacing: .08em; padding: 2px 8px; border-radius: 6px;
 }
-.ex.complete { opacity: .62; }
+.ex.complete .ex-head, .ex.complete .sets, .ex.complete .ex-foot, .ex.complete .how { opacity: .62; }
+
+/* Avaliação do exercício (aparece quando todas as séries estão feitas) */
+.fb { display: none; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line); }
+.ex.complete .fb { display: flex; }
+.fb > span { font-size: 13.5px; font-weight: 700; color: var(--text); margin-right: 2px; }
+.fb-btn { padding: 8px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-size: 13.5px; font-weight: 700; color: var(--muted); }
+.fb-btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.advice { flex-basis: 100%; font-size: 13.5px; color: #c9d0d9; background: var(--accent-soft); border-radius: 10px; padding: 7px 10px; }
+.advice b { color: var(--text); }
+.advice.down { background: rgba(255, 181, 71, .12); }
+
+/* Avisos (descarga) */
+.banner {
+  display: flex; gap: 12px; align-items: flex-start; background: var(--accent-soft); border: 1px solid rgba(200,240,60,.35);
+  border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; font-size: 14px; color: #dfe5ec;
+}
+.banner b { color: var(--text); }
+.banner .x { margin-left: auto; color: var(--muted); font-size: 20px; line-height: 1; padding: 0 4px; }
+.btn-accent { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .ex-head { display: flex; gap: 12px; align-items: flex-start; }
 .ex-num {
   flex: none; width: 30px; height: 30px; border-radius: 10px; background: var(--card-2); border: 1px solid var(--line);
@@ -257,6 +276,46 @@ body.rest-over::after {
 .kpi-best { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; color: #c9d0d9; }
 .kpi-best b { color: var(--text); }
 .stats-4 { grid-template-columns: repeat(2, 1fr); }
+
+/* Séries por músculo */
+.vol { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px 6px; margin-bottom: 8px; }
+.vol-row { margin-bottom: 11px; }
+.vol-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; margin-bottom: 5px; }
+.vol-top > span { color: var(--muted); font-size: 12.5px; text-align: right; }
+.vol-top > span b { color: var(--text); }
+.vol-track { position: relative; height: 10px; border-radius: 5px; background: var(--card-2); overflow: hidden; }
+.vol-track i { position: absolute; top: 0; bottom: 0; display: block; }
+.vol-band { background: rgba(200, 240, 60, .16); }
+.vol-fill { left: 0; background: var(--accent); border-radius: 5px; }
+.vol-plan { width: 2px; margin-left: -1px; background: var(--text); opacity: .7; }
+.vol-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 2px 22px; color: var(--muted); font-size: 12px; }
+.vol-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.vol-legend i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; }
+.lg-fill { background: var(--accent); }
+.lg-band { background: rgba(200, 240, 60, .25); }
+.lg-plan { width: 3px !important; background: var(--text); opacity: .7; }
+
+/* Corpo */
+.body-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 22px; }
+.body-top { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+.body-top small { color: var(--muted); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+.big2 { display: block; font-size: 32px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.body-top span { color: var(--muted); font-size: 13px; }
+.body-top .spark { width: 96px; height: 40px; }
+.rate { font-size: 13.5px; color: #c9d0d9; margin: 10px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--card-2); }
+.rate.ok { background: var(--accent-soft); }
+.rate.warn { background: rgba(255, 181, 71, .12); }
+.rate.bad { background: rgba(255, 100, 100, .12); }
+.rate b { color: var(--text); }
+.measures { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 13.5px; color: var(--muted); }
+.measures b { color: var(--text); }
+.body-form { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+.body-form summary { list-style: none; cursor: pointer; font-weight: 700; color: var(--accent); font-size: 14.5px; padding: 6px 0; }
+.body-form summary::-webkit-details-marker { display: none; }
+.body-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 12px; }
+.body-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.body-grid .load input { width: 100%; }
+.share-btn { margin-top: 18px; }
 
 .cal { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 10px; margin-bottom: 8px; }
 .cal-row { display: grid; grid-template-columns: 38px repeat(7, 1fr); gap: 4px; align-items: center; margin-bottom: 4px; }

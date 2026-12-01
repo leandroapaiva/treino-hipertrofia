@@ -3,7 +3,7 @@
 
   const PLAN = window.PLANO;
   const STORE_KEY = 'treino-hipertrofia:v1';
-  const APP_VERSION = 'v11'; // manter igual ao CACHE do sw.js ('treino-v11')
+  const APP_VERSION = 'v12'; // manter igual ao CACHE do sw.js ('treino-v12')
   const WEEKDAYS = [
     { key: 'seg', nome: 'Segunda', curto: 'SEG' },
     { key: 'ter', nome: 'Terça', curto: 'TER' },
@@ -54,6 +54,10 @@
   }
   const S = Object.assign({ level: 'intermediario', offset: 0, weeks: {}, swaps: {}, weights: {}, bodyWeight: '', installDismissed: false }, load());
   S.health = Object.assign({ auto: false, name: 'Treino no Saúde', helpSeen: false }, S.health);
+  S.fb = S.fb || {};           // avaliação de cada exercício por dia: { slug: { 'aaaa-mm-dd': 'facil'|'ok'|'dificil' } }
+  S.body = S.body || [];       // peso e medidas: [{ d, peso, cintura, braco, peito, coxa }]
+  S.deload = S.deload || [];   // semanas (segunda-feira) marcadas como descarga
+  const MUSC = window.MUSCULOS || { grupos: [], exercicio: {} };
   const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch { /* sem espaço / modo privado */ } };
 
   const ui = { tab: 'treino', day: todayIdx(), open: new Set() };
@@ -100,10 +104,12 @@
   }
 
   /* ───────────────────────── regras do plano ───────────────────────── */
-  function setsFor(ex, pos, isCore) {
+  const isDeload = (wk = weekKey()) => S.deload.includes(wk);
+  function setsFor(ex, pos, isCore, wk = weekKey()) {
     let n = ex.series;
     if (S.level === 'iniciante') n = Math.max(2, n - 1);
     else if (S.level === 'avancado' && !isCore && pos < 2) n += 1;
+    if (isDeload(wk)) n = Math.max(1, Math.ceil(n / 2)); // descarga: metade das séries
     return n;
   }
   function variant(ex) {
@@ -122,12 +128,12 @@
   const EX_INDEX = Object.fromEntries(allExercises().map(o => [o.ex.id, o]));
 
   /** Lista ordenada de "unidades" do dia: cada item de checklist ou cada série. */
-  function units(d) {
+  function units(d, wk) {
     if (d.descanso) return d.itens.map((_, i) => ({ key: 'r' + i, el: 'r' + i }));
     const u = [];
     d.aquecimento.forEach((_, i) => u.push({ key: 'w' + i, el: 'w' + i }));
-    d.exercicios.forEach((ex, pos) => { for (let s = 0; s < setsFor(ex, pos, false); s++) u.push({ key: ex.id, set: s, el: ex.id }); });
-    (d.abdomen || []).forEach((ex, pos) => { for (let s = 0; s < setsFor(ex, pos, true); s++) u.push({ key: ex.id, set: s, el: ex.id }); });
+    d.exercicios.forEach((ex, pos) => { for (let s = 0; s < setsFor(ex, pos, false, wk); s++) u.push({ key: ex.id, set: s, el: ex.id }); });
+    (d.abdomen || []).forEach((ex, pos) => { for (let s = 0; s < setsFor(ex, pos, true, wk); s++) u.push({ key: ex.id, set: s, el: ex.id }); });
     if (d.cardio) u.push({ key: 'cardio', el: 'cardio' });
     d.alongamento.forEach((_, i) => u.push({ key: 's' + i, el: 's' + i }));
     return u;
@@ -137,7 +143,7 @@
   function progress(di, wk) {
     const d = workoutFor(di, wk);
     const st = peekDayState(WEEKDAYS[di].key, wk);
-    const us = units(d);
+    const us = units(d, wk);
     const done = us.filter(u => unitDone(st, u)).length;
     const pct = us.length ? Math.round((done / us.length) * 100) : 0;
     const next = us.find(u => !unitDone(st, u));
@@ -158,6 +164,42 @@
     if (!rec.log.length) delete S.weights[k];
     save();
   }
+
+  /* ───────────────────────── progressão de carga (sobrecarga progressiva) ───────────────────────── */
+  const FEEDBACK = [['dificil', 'Pesado'], ['ok', 'Na medida'], ['facil', 'Fácil']];
+  const roundTo = (v, step) => Math.round(v / step) * step;
+  /** Incremento típico: halteres 2 kg, barra/Smith 2,5 kg, máquinas e polias ~5%. */
+  function loadStep(name, w) {
+    const eq = equipOf(name).toLowerCase();
+    if (eq.includes('halter')) return 2;
+    if (eq.includes('barra') || eq.includes('smith')) return 2.5;
+    return Math.max(2.5, roundTo(w * 0.05, 2.5));
+  }
+  /** Sugestão de carga para hoje, a partir da última carga e de como foi ("Pesado / Na medida / Fácil"). */
+  function loadAdvice(name) {
+    const rec = weightLog(name);
+    if (!rec) return null;
+    const today = ymd(new Date());
+    const past = rec.log.filter(e => e.d !== today);
+    if (!past.length) return null;
+    const prev = past[past.length - 1];
+    const fbs = S.fb[slug(name)] || {};
+    const f = fbs[prev.d];
+    const step = loadStep(name, prev.w);
+    if (isDeload()) return { w: roundTo(prev.w * 0.6, 0.5), dir: 'down', txt: 'semana de descarga: ~60% da carga' };
+    if (f === 'facil') return { w: prev.w + step, dir: 'up', txt: `suba ${kg(step)} kg — da última vez foi fácil` };
+    if (f === 'dificil') {
+      const before = past.length > 1 ? fbs[past[past.length - 2].d] : null;
+      if (before === 'dificil') return { w: Math.max(step, roundTo(prev.w * 0.9, 0.5)), dir: 'down', txt: 'pesado 2 vezes seguidas: reduza ~10% e capriche na técnica' };
+      return { w: prev.w, dir: 'same', txt: 'mantenha — da última vez foi pesado' };
+    }
+    if (f === 'ok') return { w: prev.w, dir: 'same', txt: 'mantenha e tente +1 repetição por série' };
+    return { w: prev.w, dir: 'same', txt: 'repita a carga e tente fazer mais repetições' };
+  }
+  const bestLoad = (name, exceptDate) => {
+    const rec = weightLog(name);
+    return rec ? Math.max(0, ...rec.log.filter(e => e.d !== exceptDate).map(e => e.w)) : 0;
+  };
 
   /* ───────────────────────── render: treino ───────────────────────── */
   function installBanner() {
@@ -182,6 +224,7 @@
         <div class="chips">
           <span class="chip">⏱ ${esc(d.duracao)}</span>
           ${nEx ? `<span class="chip">${nEx} exercícios</span>` : '<span class="chip">Recuperação</span>'}
+          ${isDeload() && nEx ? '<span class="chip">📉 Descarga</span>' : ''}
           ${di >= todayIdx() ? `<button class="chip chip-btn" data-pick-workout>⇄ ${d.descanso ? 'Quero treinar' : 'Trocar treino'}</button>` : ''}
         </div>
       </div>
@@ -213,15 +256,27 @@
     const arr = st.done[ex.id] || [];
     const complete = Array.from({ length: n }, (_, i) => !!arr[i]).every(Boolean);
     const hasLoad = ex.carga !== false;
-    let loadHtml = '';
+    const today = ymd(new Date());
+    let loadHtml = '', fbHtml = '';
     if (hasLoad) {
       const rec = weightLog(v.nome);
-      const today = ymd(new Date());
       const todayEntry = rec && rec.log.find(e => e.d === today);
       const prev = rec && [...rec.log].reverse().find(e => e.d !== today);
+      const prevFb = prev && (S.fb[slug(v.nome)] || {})[prev.d];
+      const adv = loadAdvice(v.nome);
+      const best = bestLoad(v.nome);
+      const arrow = adv ? { up: '↑', down: '↓', same: '=' }[adv.dir] : '';
       loadHtml = `<div class="ex-foot">
-        <label class="load">Carga <input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-weight="${ex.id}" value="${todayEntry ? kg(todayEntry.w) : ''}" placeholder="${prev ? kg(prev.w) : '—'}"> kg</label>
-        <span class="last">${prev ? `Última: <b>${kg(prev.w)} kg</b> em ${ddmm(fromYmd(prev.d))}` : 'Anote a carga para acompanhar sua evolução'}</span>
+        <label class="load">Carga <input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-weight="${ex.id}" value="${todayEntry ? kg(todayEntry.w) : ''}" placeholder="${adv ? kg(adv.w) : '—'}"> kg</label>
+        <span class="last">${prev
+          ? `Última: <b>${kg(prev.w)} kg</b> em ${ddmm(fromYmd(prev.d))}${prevFb ? ` (${FEEDBACK.find(f => f[0] === prevFb)[1].toLowerCase()})` : ''}${best > prev.w ? ` · recorde ${kg(best)} kg` : ''}`
+          : 'Anote a carga para acompanhar sua evolução'}</span>
+        ${adv ? `<div class="advice ${adv.dir}">🎯 Hoje: <b>${kg(adv.w)} kg ${arrow}</b> · ${esc(adv.txt)}</div>` : ''}
+      </div>`;
+      const fbNow = (S.fb[slug(v.nome)] || {})[today];
+      fbHtml = `<div class="fb" role="group" aria-label="Como foi este exercício?">
+        <span>Como foi?</span>
+        ${FEEDBACK.map(([k, label]) => `<button class="fb-btn ${fbNow === k ? 'on' : ''}" data-fb="${ex.id}" data-v="${k}" aria-pressed="${fbNow === k}">${label}</button>`).join('')}
       </div>`;
     }
     const video = `https://www.youtube.com/results?search_query=${encodeURIComponent('como fazer ' + v.nome + ' execução correta')}`;
@@ -243,6 +298,7 @@
       <div class="sets" role="group" aria-label="Séries">
         ${Array.from({ length: n }, (_, i) => `<button class="set ${arr[i] ? 'on' : ''}" data-set="${ex.id}" data-i="${i}" aria-label="Série ${i + 1}" aria-pressed="${!!arr[i]}"><b><span>${i + 1}</span></b><small>${esc(ex.reps.replace(' cada perna', '').replace(' cada lado', ''))}</small></button>`).join('')}
       </div>
+      ${fbHtml}
       ${loadHtml}
       <details class="how" data-how="${ex.id}" ${ui.open.has(ex.id) ? 'open' : ''}>
         <summary>Como fazer</summary>
@@ -265,7 +321,7 @@
     const d = workoutFor(di);
     const st = peekDayState(WEEKDAYS[di].key);
     const p = progress(di);
-    let html = installBanner() + header(d, di, p) + dayStrip();
+    let html = installBanner() + deloadBanner() + header(d, di, p) + dayStrip();
 
     if (d.descanso) {
       html += block(1, 'Checklist do descanso', '', `<div class="list">${d.itens.map((it, i) => checkItem('r' + i, it, st)).join('')}</div>`, d.itens.every((_, i) => st.done['r' + i]));
@@ -430,6 +486,215 @@
     </div>`;
   }
 
+  /* ───────────────────────── semana de descarga ───────────────────────── */
+  /** Semanas completas seguidas (antes desta) com 3+ treinos concluídos, desde a última descarga. */
+  function trainedWeeksInRow() {
+    let n = 0;
+    const monday = mondayOf(new Date());
+    for (let w = 1; w <= 52; w++) {
+      const d = new Date(monday); d.setDate(d.getDate() - 7 * w);
+      const wk = ymd(d);
+      if (isDeload(wk)) break;
+      const done = WEEKDAYS.filter((_, i) => !workoutFor(i, wk).descanso && progress(i, wk).finished).length;
+      if (done < 3) break; // semana fraca/parada já funciona como descanso
+      n++;
+    }
+    return n;
+  }
+  const DELOAD_AFTER = 6;
+  function deloadBanner() {
+    const wk = weekKey();
+    if (isDeload(wk)) {
+      return `<div class="banner">📉 <div><b>Semana de descarga.</b> Metade das séries e ~60% das cargas: o corpo se recupera e você volta mais forte na semana que vem.</div>
+        <button class="x" data-deload-off aria-label="Encerrar a descarga">×</button></div>`;
+    }
+    const n = trainedWeeksInRow();
+    if (n < DELOAD_AFTER || S.deloadDismissed === wk) return '';
+    return `<div class="banner">📉 <div><b>${n} semanas seguidas de treino.</b> Hora de uma semana de descarga: metade das séries e ~60% das cargas, para recuperar as articulações e continuar crescendo.
+      <div class="btn-row"><button class="btn btn-accent" data-deload-on>Fazer descarga esta semana</button><button class="btn" data-deload-later>Agora não</button></div></div></div>`;
+  }
+
+  /* ───────────────────────── volume semanal por músculo ───────────────────────── */
+  function weeklyVolume(wk = weekKey()) {
+    const vol = Object.fromEntries(MUSC.grupos.map(g => [g.key, { done: 0, plan: 0 }]));
+    WEEKDAYS.forEach((wd, i) => {
+      const t = workoutFor(i, wk);
+      if (t.descanso) return;
+      const st = peekDayState(wd.key, wk);
+      const add = (ex, pos, core) => {
+        const g = vol[MUSC.exercicio[ex.id]];
+        if (!g) return;
+        const n = setsFor(ex, pos, core, wk);
+        const a = st.done[ex.id] || [];
+        g.plan += n;
+        g.done += Array.from({ length: n }, (_, k) => !!a[k]).filter(Boolean).length;
+      };
+      t.exercicios.forEach((ex, pos) => add(ex, pos, false));
+      (t.abdomen || []).forEach((ex, pos) => add(ex, pos, true));
+    });
+    return vol;
+  }
+  function volumeHtml() {
+    const vol = weeklyVolume();
+    const f = S.level === 'iniciante' ? 0.7 : 1;
+    const rows = MUSC.grupos.map(g => {
+      const min = Math.round(g.min * f), max = Math.round(g.max * f), v = vol[g.key];
+      const scale = Math.max(max * 1.15, v.plan, v.done) || 1;
+      const pct = x => `${((x / scale) * 100).toFixed(1)}%`;
+      const status = isDeload() ? 'descarga' : v.done > max ? 'acima da faixa' : v.done >= min ? 'na faixa ✓' : `faltam ${min - v.done} p/ a faixa`;
+      return `<div class="vol-row">
+        <div class="vol-top"><b>${g.nome}</b><span><b>${v.done}</b> de ${v.plan} · ${status}</span></div>
+        <div class="vol-track" role="img" aria-label="${g.nome}: ${v.done} séries feitas de ${v.plan} planejadas; faixa ${min} a ${max}">
+          <i class="vol-band" style="left:${pct(min)};width:${pct(max - min)}"></i>
+          <i class="vol-fill" style="width:${pct(v.done)}"></i>
+          <i class="vol-plan" style="left:${pct(v.plan)}"></i>
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="vol">${rows}</div>
+      <p class="vol-legend"><span><i class="lg-fill"></i>séries feitas nesta semana</span><span><i class="lg-band"></i>faixa recomendada${f < 1 ? ' (iniciante)' : ''}</span><span><i class="lg-plan"></i>total do plano</span></p>`;
+  }
+
+  /* ───────────────────────── peso corporal e medidas ───────────────────────── */
+  const BODY_FIELDS = [['peso', 'Peso', 'kg'], ['cintura', 'Cintura', 'cm'], ['braco', 'Braço', 'cm'], ['peito', 'Peito', 'cm'], ['coxa', 'Coxa', 'cm']];
+  const DAY_MS = 864e5;
+  /** Ritmo de ganho (regressão linear das pesagens dos últimos 28 dias). */
+  function bodyRate() {
+    const pts = S.body.filter(e => e.peso > 0);
+    if (pts.length < 2) return null;
+    const last = pts[pts.length - 1];
+    const lastD = fromYmd(last.d);
+    const recent = pts.filter(e => (lastD - fromYmd(e.d)) / DAY_MS <= 28);
+    if (recent.length < 2) return null;
+    const x0 = fromYmd(recent[0].d);
+    const xs = recent.map(e => (fromYmd(e.d) - x0) / DAY_MS), ys = recent.map(e => e.peso);
+    if (xs[xs.length - 1] < 6) return null; // precisa de pelo menos ~1 semana
+    const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+    const slope = xs.reduce((s, x, i) => s + (x - mx) * (ys[i] - my), 0) / xs.reduce((s, x) => s + (x - mx) ** 2, 0);
+    const perWeek = slope * 7;
+    return { perWeek, pct: (perWeek / last.peso) * 100 };
+  }
+  function rateAdvice(pct) {
+    if (pct < 0) return ['bad', 'Você está perdendo peso. Para ganhar massa, coma ~300 kcal a mais por dia.'];
+    if (pct < 0.1) return ['warn', 'Peso parado. Acrescente ~250 kcal por dia (ex.: um shake com banana e aveia).'];
+    if (pct < 0.25) return ['warn', 'Ganho lento. Acrescente ~150 kcal por dia.'];
+    if (pct <= 0.5) return ['ok', 'No ritmo ideal para ganhar massa com pouca gordura. Mantenha!'];
+    if (pct <= 0.75) return ['warn', 'Um pouco rápido. Tire ~150 kcal por dia para ganhar menos gordura.'];
+    return ['bad', 'Rápido demais: boa parte tende a ser gordura. Tire ~250 kcal por dia.'];
+  }
+  const signed = (v, unit) => `${v >= 0 ? '+' : '−'}${kg(Math.abs(v))}${unit}`;
+  function bodyHtml() {
+    const today = ymd(new Date());
+    const todayEntry = S.body.find(e => e.d === today) || {};
+    const pesos = S.body.filter(e => e.peso > 0);
+    let head;
+    if (pesos.length) {
+      const first = pesos[0], last = pesos[pesos.length - 1];
+      const days = Math.round((fromYmd(today) - fromYmd(last.d)) / DAY_MS);
+      const rate = bodyRate();
+      const [cls, txt] = rate ? rateAdvice(rate.pct) : [];
+      head = `<div class="body-top">
+          <div><small>Peso corporal</small><b class="big2">${kg(last.peso)} kg</b>
+            <span>${pesos.length > 1 ? `${signed(last.peso - first.peso, ' kg')} desde ${ddmm(fromYmd(first.d))}` : `registrado em ${ddmm(fromYmd(last.d))}`}</span></div>
+          ${spark(pesos.slice(-12).map(e => e.peso))}
+        </div>
+        ${rate
+          ? `<p class="rate ${cls}"><b>Ritmo: ${signed(rate.perWeek, ' kg')}/semana (${fmtPct(rate.pct)})</b> — ${txt}</p>`
+          : '<p class="rate">Pese-se 1× por semana para ver o ritmo de ganho. Ideal para ganhar massa: +0,25% a +0,5% do peso por semana.</p>'}
+        ${days >= 7 ? `<p class="rate warn">Última pesagem há ${days} dias. Pese-se hoje, de manhã e em jejum.</p>` : ''}`;
+    } else {
+      head = '<p class="rate">Registre o peso 1× por semana (de manhã, em jejum) e as medidas 1× por mês. Assim dá para saber se o que você está ganhando é músculo ou gordura.</p>';
+    }
+    const meas = BODY_FIELDS.slice(1).map(([k, label]) => {
+      const pts = S.body.filter(e => e[k] > 0);
+      if (!pts.length) return '';
+      const a = pts[0][k], b = pts[pts.length - 1][k];
+      return `<span>${label} <b>${kg(b)} cm</b>${pts.length > 1 ? ` (${signed(b - a, '')})` : ''}</span>`;
+    }).filter(Boolean).join('');
+    const cint = S.body.filter(e => e.cintura > 0);
+    const waistUp = cint.length > 1 && cint[cint.length - 1].cintura - cint[0].cintura >= 3;
+    return `<section class="body-card">
+      ${head}
+      ${meas ? `<div class="measures">${meas}</div>` : ''}
+      ${waistUp ? '<p class="rate warn">A cintura subiu 3 cm ou mais desde o início. Se braço e peito não estão acompanhando, reduza um pouco as calorias.</p>' : ''}
+      <details class="body-form" ${ui.open.has('body') ? 'open' : ''} data-how="body">
+        <summary>Registrar peso e medidas de hoje</summary>
+        <div class="body-grid">${BODY_FIELDS.map(([k, label, unit]) => `<label><span>${label}</span><span class="load"><input type="text" inputmode="decimal" autocomplete="off" data-body="${k}" value="${todayEntry[k] ? kg(todayEntry[k]) : ''}" placeholder="—"> ${unit}</span></label>`).join('')}</div>
+        <button class="btn btn-accent" data-body-save>Salvar</button>
+        <p class="seg-help">Cintura: na altura do umbigo. Braço: contraído, na parte mais alta. Coxa: no meio, entre o joelho e o quadril.</p>
+      </details>
+    </section>`;
+  }
+  function saveBody() {
+    const today = ymd(new Date());
+    const vals = {};
+    $$('[data-body]').forEach(inp => { const v = parseNum(inp.value); if (v > 0) vals[inp.dataset.body] = v; });
+    if (!Object.keys(vals).length) { toast('Preencha pelo menos um campo'); return; }
+    const i = S.body.findIndex(e => e.d === today);
+    if (i >= 0) Object.assign(S.body[i], vals); else S.body.push({ d: today, ...vals });
+    S.body.sort((a, b) => a.d.localeCompare(b.d));
+    if (vals.peso) S.bodyWeight = String(vals.peso).replace('.', ','); // atualiza a calculadora de Dicas
+    save();
+    ui.open.delete('body');
+    renderProgresso();
+    toast('Medidas salvas');
+  }
+
+  /* ───────────────────────── resumo para o personal + backup ───────────────────────── */
+  function buildReport() {
+    const wk = weekKey();
+    const c = consistency(), f = strength(), vol = weeklyVolume(wk), rate = bodyRate();
+    const days = WEEKDAYS.map((wd, i) => ({ wd, t: workoutFor(i, wk), p: progress(i, wk) })).filter(x => !x.t.descanso);
+    const L = [`🏋️ Resumo do treino — semana de ${ddmm(dateOfDay(0))} a ${ddmm(dateOfDay(6))}${isDeload(wk) ? ' (descarga)' : ''}`, ''];
+    L.push(`✅ Treinos: ${days.filter(x => x.p.finished).length}/${days.length} nesta semana · ${c.done} no total · frequência ${c.rate === null ? '—' : c.rate + '%'} · ${c.streak} ${c.streak === 1 ? 'dia seguido' : 'dias seguidos'}`);
+    days.forEach(x => L.push(`   ${x.p.finished ? '✔' : x.p.done ? '◐' : '○'} ${x.wd.nome}: ${x.t.titulo}`));
+    if (f) L.push(`💪 Força: ${fmtPct(f.avg)} em média (${f.n} exercícios) · destaque ${f.best.nome}: ${kg(f.best.a)} → ${kg(f.best.b)} kg`);
+    const pesos = S.body.filter(e => e.peso > 0);
+    if (pesos.length) L.push(`⚖️ Peso: ${kg(pesos[pesos.length - 1].peso)} kg${rate ? ` · ritmo ${signed(rate.perWeek, ' kg')}/semana (${fmtPct(rate.pct)})` : ''}`);
+    const from = ymd(dateOfDay(0)), to = ymd(dateOfDay(6));
+    const loads = Object.entries(S.weights).flatMap(([k, r]) => r.log.filter(e => e.d >= from && e.d <= to).slice(-1)
+      .map(e => `   • ${r.nome}: ${kg(e.w)} kg${(S.fb[k] || {})[e.d] ? ` (${FEEDBACK.find(x => x[0] === S.fb[k][e.d])[1].toLowerCase()})` : ''}`));
+    if (loads.length) { L.push('📈 Cargas da semana:'); L.push(...loads); }
+    L.push(`📊 Séries por músculo (feitas/plano): ${MUSC.grupos.map(g => `${g.nome} ${vol[g.key].done}/${vol[g.key].plan}`).join(' · ')}`);
+    return L.join('\n');
+  }
+  async function shareReport() {
+    const text = buildReport();
+    window.__ultimoResumo = text; // usado nos testes
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Resumo do treino', text }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text); toast('Resumo copiado — cole no WhatsApp'); }
+    catch { toast('Não foi possível compartilhar neste aparelho'); }
+  }
+  async function exportBackup() {
+    const json = JSON.stringify({ app: 'treino-hipertrofia', versao: APP_VERSION, exportadoEm: new Date().toISOString(), dados: S });
+    window.__ultimoBackup = json; // usado nos testes
+    const name = `treino-backup-${ymd(new Date())}.json`;
+    const file = new File([json], name, { type: 'application/json' });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Backup do treino' }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    toast('Backup salvo');
+  }
+  async function importBackup(file) {
+    try {
+      const obj = JSON.parse(await file.text());
+      const data = obj && obj.dados ? obj.dados : obj;
+      if (!data || typeof data !== 'object' || typeof data.weeks !== 'object') throw new Error('formato');
+      const when = obj.exportadoEm ? ddmm(new Date(obj.exportadoEm)) : 'arquivo';
+      if (!confirm(`Restaurar o backup de ${when}? Os dados atuais deste aparelho serão substituídos.`)) return;
+      localStorage.setItem(STORE_KEY, JSON.stringify(data));
+      location.reload();
+    } catch {
+      toast('Arquivo inválido: escolha um backup exportado pelo app');
+    }
+  }
+
   function renderProgresso() {
     const wk = weekKey();
     const trainingDays = WEEKDAYS.map((_, i) => i).filter(i => !workoutFor(i, wk).descanso);
@@ -452,8 +717,9 @@
     const liftHtml = lifts.length ? lifts.map(r => {
       const first = r.log[0].w, last = r.log[r.log.length - 1].w, diff = last - first;
       const lastD = fromYmd(r.log[r.log.length - 1].d);
+      const best = Math.max(...r.log.map(e => e.w));
       return `<div class="lift">
-        <div class="lift-info"><b>${esc(r.nome)}</b><small>${r.log.length} registro${r.log.length > 1 ? 's' : ''} · último em ${ddmm(lastD)}</small></div>
+        <div class="lift-info"><b>${esc(r.nome)}</b><small>${r.log.length} registro${r.log.length > 1 ? 's' : ''} · último em ${ddmm(lastD)}${r.log.length > 1 ? ` · 🏆 recorde ${kg(best)} kg` : ''}</small></div>
         ${spark(r.log.slice(-10).map(e => e.w))}
         <div class="lift-val"><b>${kg(last)} kg</b>${r.log.length > 1 ? `<span class="${diff >= 0 ? 'up' : 'down'}">${diff >= 0 ? '+' : ''}${kg(diff)} kg (${fmtPct((diff / first) * 100)})</span>` : ''}</div>
       </div>`;
@@ -468,10 +734,16 @@
         <div class="stat"><b>${c.streak}</b><small>dias seguidos${c.best > c.streak ? ` · recorde ${c.best}` : ''}</small></div>
         <div class="stat"><b>${c.rate === null ? '—' : c.rate + '%'}</b><small>frequência (concluídos ÷ planejados)</small></div>
       </div>
+      <div class="block-h"><h2>Séries por músculo</h2><small>esta semana${isDeload(wk) ? ' · descarga' : ''}</small></div>
+      ${volumeHtml()}
+      <div class="block-h"><h2>Corpo</h2><small>peso e medidas</small></div>
+      ${bodyHtml()}
       <div class="block-h"><h2>Calendário de treinos</h2><small>últimas 8 semanas</small></div>
       ${calendarHtml(8)}
       <div class="block-h"><h2>Evolução das cargas</h2></div>
       ${liftHtml}
+      <button class="finish share-btn" data-share-report>📤 Enviar resumo da semana para o personal</button>
+      <p class="disclaimer">Abre o compartilhamento do iPhone (WhatsApp, e-mail…) com treinos, cargas, peso e séries da semana.</p>
     `;
   }
 
@@ -520,7 +792,8 @@
         <ul>
           <li>Use a <b>dupla progressão</b>: em um exercício de 3 × 8–10, escolha uma carga que permita 8 repetições.</li>
           <li>Quando conseguir <b>10 repetições em todas as séries</b>, aumente a carga (2–5%, ou 1–2 kg nos halteres) e volte para 8.</li>
-          <li>Anote a carga no app em todo treino — o número “Última” mostra o que você deve tentar superar.</li>
+          <li>Anote a carga no app em todo treino. Ao terminar as séries, responda <b>“Como foi?”</b> (Pesado / Na medida / Fácil): no treino seguinte o app mostra <b>🎯 a carga sugerida</b> para hoje.</li>
+          <li>Acompanhe em <b>Progresso → Séries por músculo</b> se cada grupo está recebendo volume suficiente na semana (faixas de referência para hipertrofia).</li>
         </ul>
       </section>
 
@@ -576,6 +849,13 @@
         <label class="switch-row"><input type="checkbox" switch data-health-auto ${S.health.auto ? 'checked' : ''}><span>Enviar automaticamente ao concluir o treino</span></label>
         <p class="seg-help">Usa um atalho do app Atalhos, configurado uma vez. Sem isso ligado, dá para enviar à mão no fim de cada treino.</p>
         <div class="btn-row"><button class="btn" data-health-help>Como configurar o atalho</button></div>
+        <p style="margin:18px 0 10px">Semana de descarga</p>
+        <label class="switch-row"><input type="checkbox" switch data-deload-toggle ${isDeload() ? 'checked' : ''}><span>Esta semana é de descarga (metade das séries, ~60% da carga)</span></label>
+        <p class="seg-help">Semanas seguidas de treino: <b>${trainedWeeksInRow()}</b>. O app sugere a descarga a partir de ${DELOAD_AFTER} semanas.</p>
+        <p style="margin:18px 0 6px">Backup dos seus dados</p>
+        <p class="seg-help" style="margin-top:0">Treinos, cargas e medidas ficam só neste iPhone. Exporte de vez em quando: se trocar de celular ou reinstalar o app, é só restaurar.</p>
+        <div class="btn-row"><button class="btn" data-export>Exportar backup</button><button class="btn" data-import>Restaurar backup</button></div>
+        <input type="file" id="import-file" accept="application/json,.json" hidden>
         <p style="margin:18px 0 6px">Atualização</p>
         <p class="seg-help" style="margin-top:0">Versão instalada: <b>${APP_VERSION}</b>. Com internet, o app se atualiza sozinho ao abrir. Se algo parecer desatualizado, force:</p>
         <div class="btn-row"><button class="btn" data-force-update>Forçar atualização</button></div>
@@ -686,6 +966,7 @@
       if (d.descanso) { toast('Recuperação em dia! 😴'); return; }
       const st = touchDay(ui.day);
       st.end = Date.now();
+      st.finished = true; // trava como concluído (mudar nível/descarga depois não reabre o dia)
       save();
       stopTimer();
       if (S.health.auto && !st.health) { sendToHealth(ui.day); return; }
@@ -872,6 +1153,39 @@
     }
     if (t.dataset.health !== undefined) { sendToHealth(ui.day); return; }
     if (t.dataset.forceUpdate !== undefined) { forceUpdate(); return; }
+
+    // avaliação do exercício → sugestão de carga na próxima vez
+    if (t.dataset.fb !== undefined) {
+      const { ex } = EX_INDEX[t.dataset.fb];
+      const name = variant(ex).nome, k = slug(name), today = ymd(new Date());
+      const map = S.fb[k] || (S.fb[k] = {});
+      if (map[today] === t.dataset.v) delete map[today]; else map[today] = t.dataset.v;
+      if (!Object.keys(map).length) delete S.fb[k];
+      save();
+      t.parentElement.querySelectorAll('.fb-btn').forEach(b => {
+        const on = map[today] === b.dataset.v;
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+      });
+      const msg = { facil: 'Anotado: na próxima, a carga sobe 💪', ok: 'Anotado: na próxima, mantém e busca +1 repetição', dificil: 'Anotado: na próxima, mantém a carga' };
+      if (map[today]) toast(msg[map[today]]);
+      return;
+    }
+    if (t.dataset.deloadOn !== undefined) {
+      if (!isDeload()) S.deload.push(weekKey());
+      save(); render(); toast('Semana de descarga ativada');
+      return;
+    }
+    if (t.dataset.deloadOff !== undefined) {
+      S.deload = S.deload.filter(w => w !== weekKey());
+      S.deloadDismissed = weekKey();
+      save(); render(); toast('Descarga encerrada');
+      return;
+    }
+    if (t.dataset.deloadLater !== undefined) { S.deloadDismissed = weekKey(); save(); render(); return; }
+    if (t.dataset.bodySave !== undefined) { saveBody(); return; }
+    if (t.dataset.shareReport !== undefined) { shareReport(); return; }
+    if (t.dataset.export !== undefined) { exportBackup(); return; }
+    if (t.dataset.import !== undefined) { $('#import-file').click(); return; }
     if (t.dataset.healthHelp !== undefined) { openHealthHelp(); return; }
     if (t.dataset.img !== undefined) { openImage(t.dataset.img); return; }
     if (t.dataset.pickWorkout !== undefined) { openWorkoutPicker(ui.day); return; }
@@ -990,12 +1304,26 @@
       if (inp.checked && !S.health.helpSeen) openHealthHelp();
       return;
     }
+    if (inp.dataset.deloadToggle !== undefined) {
+      if (inp.checked) { if (!isDeload()) S.deload.push(weekKey()); }
+      else { S.deload = S.deload.filter(w => w !== weekKey()); S.deloadDismissed = weekKey(); }
+      save();
+      toast(inp.checked ? 'Semana de descarga ativada' : 'Descarga desligada');
+      return;
+    }
+    if (inp.id === 'import-file') {
+      if (inp.files && inp.files[0]) importBackup(inp.files[0]);
+      inp.value = '';
+      return;
+    }
     if (inp.dataset.weight) {
       const { ex } = EX_INDEX[inp.dataset.weight];
+      const name = variant(ex).nome;
       const v = parseNum(inp.value);
-      setWeight(variant(ex).nome, v);
+      const prevBest = bestLoad(name, ymd(new Date()));
+      setWeight(name, v);
       inp.value = isNaN(v) || v <= 0 ? '' : kg(v);
-      if (!isNaN(v) && v > 0) toast(`Carga salva: ${kg(v)} kg`);
+      if (!isNaN(v) && v > 0) toast(prevBest > 0 && v > prevBest ? `🏆 Novo recorde: ${kg(v)} kg!` : `Carga salva: ${kg(v)} kg`);
     }
   });
   document.addEventListener('input', e => {
