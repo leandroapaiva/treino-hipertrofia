@@ -52,6 +52,7 @@
     try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; }
   }
   const S = Object.assign({ level: 'intermediario', offset: 0, weeks: {}, swaps: {}, weights: {}, bodyWeight: '', installDismissed: false }, load());
+  S.health = Object.assign({ auto: false, name: 'Treino no Saúde', helpSeen: false }, S.health);
   const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch { /* sem espaço / modo privado */ } };
 
   const ui = { tab: 'treino', day: todayIdx(), open: new Set() };
@@ -78,6 +79,7 @@
     const t = workoutFor(i);
     const st = dayState(WEEKDAYS[i].key);
     st.w = t.key;
+    if (!st.start) st.start = Date.now(); // início do treino = primeira marcação do dia
     return st;
   }
   const dateKeyOf = (wk, i) => { const d = fromYmd(wk); d.setDate(d.getDate() + i); return ymd(d); };
@@ -291,7 +293,7 @@
       html += block(step++, 'Alongamento', `5 min <button class="skip-btn" data-skip-block="s">${stretchDone ? 'Desfazer' : 'Pular'}</button>`,
         `<div class="list">${d.alongamento.map((it, i) => checkItem('s' + i, it, st)).join('')}</div>`,
         stretchDone);
-      html += `<button class="finish ${p.finished ? 'is-done' : ''}" data-finish>${p.finished ? '✓ Treino concluído — bom trabalho!' : 'Concluir treino'}</button>`;
+      html += `<div id="finish-area">${finishArea(di)}</div>`;
     }
 
     $('#view').innerHTML = html;
@@ -314,8 +316,8 @@
     const ring = $('#ring');
     if (ring) { ring.style.setProperty('--p', p.pct); ring.querySelector('span').innerHTML = `${p.pct}%<small>feito</small>`; }
     $$('.day').forEach((b, i) => b.classList.toggle('done', progress(i).finished && !workoutFor(i).descanso));
-    const fin = $('[data-finish]');
-    if (fin) { fin.classList.toggle('is-done', p.finished); fin.textContent = p.finished ? '✓ Treino concluído — bom trabalho!' : 'Concluir treino'; }
+    const fa = $('#finish-area');
+    if (fa) fa.innerHTML = finishArea(ui.day);
     // etapas completas
     $$('.block').forEach((b, i) => {
       const items = $$('.check', b);
@@ -341,20 +343,108 @@
   }
 
   /* ───────────────────────── render: progresso ───────────────────────── */
+  const fmtPct = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+
+  /** Situação de um dia do calendário (qualquer semana). */
+  function dayInfo(date) {
+    const wk = ymd(mondayOf(date));
+    const i = (date.getDay() + 6) % 7;
+    const t = workoutFor(i, wk);
+    const p = progress(i, wk);
+    const st = S.weeks[wk] && S.weeks[wk][WEEKDAYS[i].key];
+    return { wk, i, t, rest: !!t.descanso, finished: p.finished && !t.descanso, started: hasProgress(st) };
+  }
+  function firstActivity() {
+    let first = null;
+    Object.keys(S.weeks).forEach(wk => WEEKDAYS.forEach((wd, i) => {
+      if (!hasProgress(S.weeks[wk][wd.key])) return;
+      const dk = dateKeyOf(wk, i);
+      if (!first || dk < first) first = dk;
+    }));
+    return first ? fromYmd(first) : null;
+  }
+  /** Dias concluídos, sequência e frequência desde o primeiro treino registrado. Descanso não conta nem quebra a sequência. */
+  function consistency() {
+    const first = firstActivity();
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const out = { done: 0, planned: 0, rate: null, streak: 0, best: 0 };
+    if (!first) return out;
+    let run = 0;
+    for (const d = new Date(first); d <= today; d.setDate(d.getDate() + 1)) {
+      const info = dayInfo(d);
+      if (info.rest) continue;
+      if (info.finished) { out.done++; out.planned++; run++; out.best = Math.max(out.best, run); }
+      else if (d.getTime() !== today.getTime()) { out.planned++; run = 0; } // hoje ainda em aberto não quebra
+    }
+    out.streak = run;
+    out.rate = out.planned ? Math.round((out.done / out.planned) * 100) : null;
+    return out;
+  }
+  /** Ganho de força = variação média da carga (1º registro → último) nos exercícios com 2+ registros. */
+  function strength() {
+    const rows = Object.values(S.weights).filter(r => r.log && r.log.length >= 2).map(r => {
+      const a = r.log[0].w, b = r.log[r.log.length - 1].w;
+      return { nome: r.nome, a, b, pct: ((b - a) / a) * 100 };
+    });
+    if (!rows.length) return null;
+    return {
+      n: rows.length,
+      avg: rows.reduce((s, r) => s + r.pct, 0) / rows.length,
+      best: rows.reduce((m, r) => (r.pct > m.pct ? r : m)),
+      up: rows.filter(r => r.b > r.a).length
+    };
+  }
+  function calendarHtml(weeks = 8) {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const first = firstActivity();
+    const start = mondayOf(today); start.setDate(start.getDate() - (weeks - 1) * 7);
+    const rows = [];
+    for (let w = 0; w < weeks; w++) {
+      const cells = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(start); d.setDate(start.getDate() + w * 7 + i);
+        const info = dayInfo(d);
+        let cls, state;
+        if (d > today) { cls = 'future'; state = 'ainda não chegou'; }
+        else if (!first || d < first) { cls = 'off'; state = 'antes do primeiro treino'; }
+        else if (info.rest) { cls = 'rest'; state = 'descanso'; }
+        else if (info.finished) { cls = 'done'; state = 'concluído'; }
+        else if (info.started) { cls = 'partial'; state = 'começou, não concluiu'; }
+        else if (d.getTime() === today.getTime()) { cls = 'off'; state = 'hoje, ainda em aberto'; }
+        else { cls = 'miss'; state = 'não treinou'; }
+        if (d.getTime() === today.getTime()) cls += ' today';
+        const label = `${WEEKDAYS[i].nome} ${ddmm(d)} — ${info.t.titulo}: ${state}`;
+        cells.push(`<span class="cell ${cls}" title="${esc(label)}" aria-label="${esc(label)}">${cls.startsWith('done') ? '✓' : d.getDate()}</span>`);
+      }
+      const monday = new Date(start); monday.setDate(start.getDate() + w * 7);
+      rows.push(`<div class="cal-row"><small>${ddmm(monday)}</small>${cells.join('')}</div>`);
+    }
+    return `<div class="cal" role="group" aria-label="Calendário de treinos das últimas ${weeks} semanas">
+      <div class="cal-row cal-head"><small></small>${WEEKDAYS.map(wd => `<span>${wd.curto}</span>`).join('')}</div>
+      ${rows.join('')}
+    </div>
+    <div class="cal-legend">
+      <span><i class="cell done"></i>concluído</span><span><i class="cell partial"></i>começou</span>
+      <span><i class="cell miss"></i>não treinou</span><span><i class="cell rest"></i>descanso</span>
+    </div>`;
+  }
+
   function renderProgresso() {
     const wk = weekKey();
-    const t = todayIdx();
-    const isTraining = (i, w) => !workoutFor(i, w).descanso;
-    const trainingDays = WEEKDAYS.map((_, i) => i).filter(i => isTraining(i, wk));
+    const trainingDays = WEEKDAYS.map((_, i) => i).filter(i => !workoutFor(i, wk).descanso);
     const weekDone = trainingDays.filter(i => progress(i, wk).finished).length;
-    let total = 0;
-    Object.keys(S.weeks).forEach(w => WEEKDAYS.forEach((wd, i) => { if (S.weeks[w][wd.key] && isTraining(i, w) && progress(i, w).finished) total++; }));
-    const weeksActive = Object.keys(S.weeks).filter(w => WEEKDAYS.some((wd, i) => S.weeks[w][wd.key] && progress(i, w).done > 0)).length;
+    const c = consistency();
+    const f = strength();
 
-    const bars = WEEKDAYS.map((wd, i) => {
-      const p = progress(i, wk);
-      return `<div class="wb ${i === t ? 'today' : ''}"><div class="track"><div class="fill" style="height:${p.pct}%"></div></div><small>${wd.curto}</small></div>`;
-    }).join('');
+    const forca = f ? `
+      <small>Ganho de força</small>
+      <b class="big">${fmtPct(f.avg)}</b>
+      <span>média de ${f.n} exercício${f.n > 1 ? 's' : ''} · do 1º registro de carga ao último · ${f.up} ${f.up === 1 ? 'subiu' : 'subiram'}</span>
+      <div class="kpi-best">Maior evolução: <b>${esc(f.best.nome)}</b> — ${kg(f.best.a)} → ${kg(f.best.b)} kg (${fmtPct(f.best.pct)})</div>`
+      : `
+      <small>Ganho de força</small>
+      <b class="big">—</b>
+      <span>Anote a carga do mesmo exercício em pelo menos 2 treinos (campo “Carga”) para medir.</span>`;
 
     const lifts = Object.values(S.weights).filter(r => r.log && r.log.length)
       .sort((a, b) => b.log[b.log.length - 1].d.localeCompare(a.log[a.log.length - 1].d));
@@ -364,19 +454,21 @@
       return `<div class="lift">
         <div class="lift-info"><b>${esc(r.nome)}</b><small>${r.log.length} registro${r.log.length > 1 ? 's' : ''} · último em ${ddmm(lastD)}</small></div>
         ${spark(r.log.slice(-10).map(e => e.w))}
-        <div class="lift-val"><b>${kg(last)} kg</b>${r.log.length > 1 ? `<span class="${diff >= 0 ? 'up' : 'down'}">${diff >= 0 ? '+' : ''}${kg(diff)} kg</span>` : ''}</div>
+        <div class="lift-val"><b>${kg(last)} kg</b>${r.log.length > 1 ? `<span class="${diff >= 0 ? 'up' : 'down'}">${diff >= 0 ? '+' : ''}${kg(diff)} kg (${fmtPct((diff / first) * 100)})</span>` : ''}</div>
       </div>`;
     }).join('') : `<div class="empty">Anote a carga nos exercícios (campo “Carga”) e a sua evolução aparece aqui.</div>`;
 
     $('#view').innerHTML = `
-      <header class="page-h"><h1>Progresso</h1><p>Semana de ${ddmm(dateOfDay(0))} a ${ddmm(dateOfDay(6))}</p></header>
-      <div class="stats">
-        <div class="stat"><b>${weekDone}/${trainingDays.length}</b><small>treinos na semana</small></div>
-        <div class="stat"><b>${total}</b><small>treinos no total</small></div>
-        <div class="stat"><b>${weeksActive}</b><small>semanas ativas</small></div>
+      <header class="page-h"><h1>Progresso</h1><p>Sua consistência e a evolução da sua força</p></header>
+      <section class="kpi-hero">${forca}</section>
+      <div class="stats stats-4">
+        <div class="stat"><b>${weekDone}/${trainingDays.length}</b><small>treinos nesta semana</small></div>
+        <div class="stat"><b>${c.done}</b><small>dias de treino concluídos</small></div>
+        <div class="stat"><b>${c.streak}</b><small>dias seguidos${c.best > c.streak ? ` · recorde ${c.best}` : ''}</small></div>
+        <div class="stat"><b>${c.rate === null ? '—' : c.rate + '%'}</b><small>frequência (concluídos ÷ planejados)</small></div>
       </div>
-      <div class="block-h"><h2>Esta semana</h2></div>
-      <div class="weekbars">${bars}</div>
+      <div class="block-h"><h2>Calendário de treinos</h2><small>últimas 8 semanas</small></div>
+      ${calendarHtml(8)}
       <div class="block-h"><h2>Evolução das cargas</h2></div>
       ${liftHtml}
     `;
@@ -479,6 +571,10 @@
         <div class="order">${WEEKDAYS.map((wd, i) => { const t = rotation(i); return `<div><span>${wd.curto}</span><b>${esc(t.titulo)}</b><small>${esc(t.tag)}</small></div>`; }).join('')}</div>
         <p class="seg-help">Para mudar, toque em <b>⇄ Trocar treino</b> no dia desejado.</p>
         ${S.offset ? '<div class="btn-row"><button class="btn" data-reset-order>Voltar à ordem padrão (segunda = Empurrar A)</button></div>' : ''}
+        <p style="margin:18px 0 10px">App Saúde</p>
+        <label class="switch-row"><input type="checkbox" switch data-health-auto ${S.health.auto ? 'checked' : ''}><span>Enviar automaticamente ao concluir o treino</span></label>
+        <p class="seg-help">Usa um atalho do app Atalhos, configurado uma vez. Sem isso ligado, dá para enviar à mão no fim de cada treino.</p>
+        <div class="btn-row"><button class="btn" data-health-help>Como configurar o atalho</button></div>
         <div class="btn-row">
           <button class="btn" data-reset-week>Zerar checks da semana</button>
           <button class="btn danger" data-reset-all>Apagar todos os dados</button>
@@ -533,6 +629,86 @@
     $('.sheet-panel').scrollTop = 0;
   }
 
+  /* ───────────────────────── conclusão do treino + app Saúde ───────────────────────── */
+  const isIOSDevice = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  /** Duração do treino em minutos (primeira marcação → conclusão); estimativa do plano se faltar dado. */
+  function workoutMinutes(di, wk = weekKey()) {
+    const st = peekDayState(WEEKDAYS[di].key, wk);
+    const est = parseInt(workoutFor(di, wk).duracao, 10) || 60;
+    if (!st.start) return { min: est, est: true };
+    const min = Math.round(((st.end || Date.now()) - st.start) / 60000);
+    return min >= 5 && min <= 240 ? { min, est: false } : { min: est, est: true };
+  }
+
+  function finishArea(di) {
+    if (workoutFor(di).descanso) return '';
+    const p = progress(di);
+    const st = peekDayState(WEEKDAYS[di].key);
+    let html = `<button class="finish ${p.finished ? 'is-done' : ''}" data-finish>${p.finished ? '✓ Treino concluído — bom trabalho!' : 'Concluir treino'}</button>`;
+    if (p.finished) {
+      const { min, est } = workoutMinutes(di);
+      html += `<div class="health-row">
+        <span>⏱ ${min} min${est ? ' (estimado)' : ''}</span>
+        <button class="health-btn ${st.health ? 'sent' : ''}" data-health>${st.health ? '✓ Enviado ao Saúde · reenviar' : '❤ Enviar ao Saúde'}</button>
+      </div>`;
+    }
+    return html;
+  }
+
+  /** Abre o atalho do app Atalhos que grava o treino no Saúde (precisa ser chamado num toque). */
+  function sendToHealth(di) {
+    const { min } = workoutMinutes(di);
+    const url = `shortcuts://run-shortcut?name=${encodeURIComponent(S.health.name)}&input=text&text=${min}`;
+    window.__ultimoAtalho = url; // usado nos testes
+    const st = touchDay(di);
+    st.health = Date.now();
+    save();
+    const fa = $('#finish-area');
+    if (fa) fa.innerHTML = finishArea(di);
+    if (!isIOSDevice()) { toast('O envio ao Saúde funciona só no iPhone'); return; }
+    toast(`Enviando ${min} min ao Saúde…`);
+    location.href = url;
+  }
+
+  /** Depois de qualquer mudança no dia: detecta conclusão (registra fim, envia ao Saúde) ou reabertura. */
+  function afterDayChange(wasFinished) {
+    const p = progress(ui.day);
+    const d = workoutFor(ui.day);
+    if (!wasFinished && p.finished) {
+      if (d.descanso) { toast('Recuperação em dia! 😴'); return; }
+      const st = touchDay(ui.day);
+      st.end = Date.now();
+      save();
+      stopTimer();
+      if (S.health.auto && !st.health) { sendToHealth(ui.day); return; }
+      toast('Treino concluído! 💪');
+    } else if (wasFinished && !p.finished) {
+      const st = peekDayState(WEEKDAYS[ui.day].key);
+      if (st.end) { delete st.end; save(); }
+    }
+  }
+
+  function openHealthHelp() {
+    S.health.helpSeen = true; save();
+    $('#sheet-body').innerHTML = `
+      <h3 id="sheet-title">Enviar treinos ao app Saúde</h3>
+      <p class="sub">O iPhone não deixa web apps gravarem direto no Saúde. O caminho é um atalho do app <b>Atalhos</b>, criado uma única vez:</p>
+      <ol class="sheet-steps">
+        <li>Abra o app <b>Atalhos</b> e toque em <b>+</b> para criar um atalho novo.</li>
+        <li>Toque no nome no topo → <b>Renomear</b> e digite exatamente: <code>${esc(S.health.name)}</code></li>
+        <li>Toque em <b>Adicionar Ação</b>, busque <b>Registrar Treino</b> (em inglês: <i>Log Workout</i>) e toque nela.</li>
+        <li>Na ação, toque no tipo de treino e escolha <b>Treino de Força Tradicional</b>.</li>
+        <li>Toque em <b>Duração</b>, escolha a variável <b>Entrada do Atalho</b> e a unidade <b>min</b>.</li>
+        <li>Toque em <b>OK</b>. Na primeira vez, permita que o Atalhos grave <b>Treinos</b> no Saúde.</li>
+      </ol>
+      <p class="sub">Com <b>“Enviar automaticamente ao concluir”</b> ligado, ao terminar o treino o iPhone abre o Atalhos por um instante e grava a duração no Saúde. Para voltar, toque em <b>◀ Treino</b> no canto superior esquerdo. Também dá para enviar à mão pelo botão <b>❤ Enviar ao Saúde</b> no fim do treino.</p>
+      <button class="btn sheet-close" data-close-sheet>Entendi</button>
+    `;
+    $('#sheet').hidden = false;
+    $('.sheet-panel').scrollTop = 0;
+  }
+
   /* ───────────────────────── trocar treino do dia ───────────────────────── */
   function openWorkoutPicker(i) {
     const cur = workoutFor(i);
@@ -578,7 +754,8 @@
   }
 
   /* ───────────────────────── cronômetro de descanso ───────────────────────── */
-  const T = { end: 0, total: 0, raf: 0, title: '', endedAt: 0, wake: null, audio: null };
+  const T = { end: 0, total: 0, raf: 0, title: '', endedAt: 0, wake: null, audio: null, alarm: 0 };
+  const ALARM_MS = 15000; // o aviso repete até um toque na tela ou por 15 s
 
   function unlockAudio() {
     try {
@@ -594,7 +771,7 @@
         const o = ctx.createOscillator(), g = ctx.createGain();
         o.type = 'sine'; o.frequency.value = i === 2 ? 1320 : 880;
         g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
-        g.gain.exponentialRampToValueAtTime(0.35, ctx.currentTime + t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.6, ctx.currentTime + t + 0.02);
         g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.18);
         o.connect(g).connect(ctx.destination);
         o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.2);
@@ -618,8 +795,23 @@
     cancelAnimationFrame(T.raf);
     tick();
   }
+  /** Fim do descanso: bipe repetido + borda da tela piscando até um toque (iPhone não deixa web apps vibrarem). */
+  function alarmStart() {
+    alarmStop();
+    beep();
+    document.body.classList.add('rest-over');
+    T.alarm = setInterval(() => {
+      if (Date.now() - T.endedAt > ALARM_MS) { alarmStop(); return; }
+      beep();
+    }, 1600);
+  }
+  function alarmStop() {
+    if (T.alarm) { clearInterval(T.alarm); T.alarm = 0; }
+    document.body.classList.remove('rest-over');
+  }
   function stopTimer() {
     cancelAnimationFrame(T.raf);
+    alarmStop();
     T.end = 0;
     $('#timer').hidden = true;
     keepAwake(false);
@@ -632,10 +824,10 @@
     if (left <= 0 && !T.endedAt) {
       T.endedAt = Date.now();
       $('#timer').classList.add('ended');
-      $('#timer-title').textContent = 'Bora! Próxima série 💪';
-      beep();
+      $('#timer-title').textContent = 'Bora! Próxima série 💪 (toque para silenciar)';
+      alarmStart();
     }
-    if (T.endedAt && Date.now() - T.endedAt > 6000) { stopTimer(); return; }
+    if (T.endedAt && Date.now() - T.endedAt > ALARM_MS) { stopTimer(); return; }
     T.raf = requestAnimationFrame(tick);
   }
 
@@ -657,6 +849,7 @@
     if (t.dataset.skipBlock !== undefined) {
       const pre = t.dataset.skipBlock;                       // 'w' = aquecimento, 's' = alongamento
       const items = pre === 'w' ? d.aquecimento : d.alongamento;
+      const was = progress(ui.day).finished;
       const st = touchDay(ui.day);
       const keys = items.map((_, i) => pre + i);
       const on = !keys.every(k => st.done[k]);
@@ -664,9 +857,12 @@
       if (!on) st.finished = false;
       save();
       toast(`${pre === 'w' ? 'Aquecimento' : 'Alongamento'} ${on ? 'pulado' : 'reativado'}`);
+      afterDayChange(was);
       const y = window.scrollY; render(); window.scrollTo(0, y);
       return;
     }
+    if (t.dataset.health !== undefined) { sendToHealth(ui.day); return; }
+    if (t.dataset.healthHelp !== undefined) { openHealthHelp(); return; }
     if (t.dataset.img !== undefined) { openImage(t.dataset.img); return; }
     if (t.dataset.pickWorkout !== undefined) { openWorkoutPicker(ui.day); return; }
     if (t.dataset.workout) { applyWorkout(+t.dataset.for, t.dataset.workout); return; }
@@ -681,6 +877,7 @@
     if (t.dataset.set !== undefined) {
       unlockAudio();
       const exId = t.dataset.set, i = +t.dataset.i;
+      const was = progress(ui.day).finished;
       const st = touchDay(ui.day);
       const arr = st.done[exId] || (st.done[exId] = []);
       arr[i] = !arr[i];
@@ -688,13 +885,12 @@
       save();
       t.classList.toggle('on', arr[i]);
       t.setAttribute('aria-pressed', String(arr[i]));
+      afterDayChange(was);
       refreshIndicators();
-      if (arr[i]) {
+      if (arr[i] && !progress(ui.day).finished) {
         const { ex, pos, isCore } = EX_INDEX[exId];
         const n = setsFor(ex, pos, isCore);
         const doneCount = Array.from({ length: n }, (_, k) => !!arr[k]).filter(Boolean).length;
-        const p = progress(ui.day);
-        if (p.pct === 100) { stopTimer(); toast('Treino concluído! 💪'); return; }
         if (doneCount === n) {
           startTimer(ex.desc, 'Descanso · próximo exercício');
           const next = $('.ex.next, .check.next');
@@ -707,29 +903,26 @@
     }
 
     if (t.dataset.check !== undefined) {
+      const was = progress(ui.day).finished;
       const st = touchDay(ui.day);
       const k = t.dataset.check;
       st.done[k] = !st.done[k];
       if (!st.done[k]) st.finished = false;
       save();
       t.classList.toggle('on', st.done[k]);
+      afterDayChange(was);
       refreshIndicators();
-      if (progress(ui.day).pct === 100) toast(d.descanso ? 'Recuperação em dia! 😴' : 'Treino concluído! 💪');
       return;
     }
 
     if (t.dataset.finish !== undefined) {
-      const st = touchDay(ui.day);
       const p = progress(ui.day);
-      if (p.finished) {
-        if (p.pct === 100) { toast('Desmarque uma série para reabrir o treino'); return; }
-        st.finished = false;
-      } else {
-        st.finished = true;
-        stopTimer();
-        toast('Treino concluído! 💪');
-      }
-      save(); refreshIndicators();
+      if (p.finished && p.pct === 100) { toast('Desmarque uma série para reabrir o treino'); return; }
+      const st = touchDay(ui.day);
+      st.finished = !p.finished;
+      save();
+      afterDayChange(p.finished);
+      refreshIndicators();
       return;
     }
 
@@ -771,9 +964,22 @@
     }
   });
 
+  // Qualquer toque silencia o aviso de fim de descanso
+  document.addEventListener('pointerdown', () => {
+    if (!T.alarm) return;
+    alarmStop();
+    $('#timer-title').textContent = 'Bora! Próxima série 💪';
+  }, true);
+
   // Cargas e peso corporal
   document.addEventListener('change', e => {
     const inp = e.target;
+    if (inp.dataset.healthAuto !== undefined) {
+      S.health.auto = inp.checked; save();
+      toast(inp.checked ? 'Envio automático ao Saúde ligado' : 'Envio automático ao Saúde desligado');
+      if (inp.checked && !S.health.helpSeen) openHealthHelp();
+      return;
+    }
     if (inp.dataset.weight) {
       const { ex } = EX_INDEX[inp.dataset.weight];
       const v = parseNum(inp.value);
