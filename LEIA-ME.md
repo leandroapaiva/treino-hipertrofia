@@ -23,6 +23,9 @@ A tabela acima é a ordem padrão. Para começar por outro treino (ex.: fez peit
 - Abre direto no treino do dia e destaca com **AGORA** o próximo passo.
 - Toque em cada série para marcar; o **cronômetro de descanso** começa sozinho e apita no fim.
 - **Trocar**: cada exercício tem 1–3 derivações (para quando o aparelho estiver ocupado).
+- **Pular**: cada exercício (e o aquecimento/alongamento) pode ser pulado e desfeito.
+- **Criar treino**: em **⇄ Trocar treino → Criar treino**, escolha os músculos (peito, ombros, tríceps, costas, bíceps, quadríceps, glúteos, panturrilha…). O app sugere os exercícios, pesados → leves, e dá para tirar, incluir e reordenar. O treino criado aparece na troca de treino e pode ser editado depois (**✎ Editar treino**).
+- **Minha semana**: em **Dicas → Ajustes → Montar minha semana** (ou na troca de treino), escolha o treino de cada dia, de segunda a domingo — do plano, criado por você ou descanso.
 - **Carga**: anote o peso usado; o app mostra a última carga e a evolução na aba Progresso.
 - **Dicas**: progressão de carga, alimentação (calculadora de proteína/água), sono e ajuste de nível (iniciante / intermediário / avançado).
 - Funciona **offline** depois de instalado. Os dados ficam salvos só no próprio iPhone.
@@ -65,6 +68,8 @@ Para testar no computador: `python -m http.server 5317` nesta pasta e abra http:
 2. Salve com o número do cartão (ex.: `016.png`) na pasta `imagens-chatgpt/` (fica fora do GitHub).
 3. Rode `python tools/importar_imagens.py`: converte para WebP em `imagens/` e atualiza `imagens.js`.
 4. Aumente a versão em `sw.js` e publique. O app mostra a miniatura no cartão e a imagem ampliada ao tocar; exercícios sem imagem continuam com o número.
+
+**Robô (automático):** `python tools/rpa_chatgpt.py` faz os passos 1–2 sozinho, cartão por cartão (a partir do 035; use `--inicio`, `--fim` ou `--so N`). Ele abre um Chrome separado: faça login no ChatGPT nessa janela, abra a conversa das ilustrações e aperte Enter no terminal. Cada imagem é salva como `NNN.png` e o cartão é marcado como Feito na página de prompts dessa janela. Cartões que já têm imagem são pulados, então pode parar (Ctrl+C) e continuar depois. Registro em `imagens-chatgpt/rpa.log`.
 
 ---
 
