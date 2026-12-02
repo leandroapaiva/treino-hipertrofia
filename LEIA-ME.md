@@ -16,7 +16,7 @@ App que guia o treino na academia de **segunda a domingo**, na ordem certa, para
 
 Cada dia segue sempre a mesma ordem: **aquecimento → exercícios pesados → isolados → abdômen → cardio leve → alongamento**.
 
-A tabela acima é a ordem padrão. Para começar por outro treino (ex.: fez peito no sábado e hoje quer costas e bíceps), toque em **⇄ Trocar treino** no topo do dia: os dias seguintes continuam a sequência Empurrar → Puxar → Pernas e o domingo segue como descanso. A ordem atual aparece em **Dicas → Ajustes**.
+A tabela acima é a ordem padrão. Para começar por outro treino (ex.: fez peito no sábado e hoje quer costas e bíceps), toque em **⇄ Trocar treino** no topo do dia: os dias seguintes continuam a sequência Empurrar → Puxar → Pernas e o domingo segue como descanso. A ordem atual aparece em **Dicas → Sua semana**.
 
 ## O que o app faz
 
@@ -25,7 +25,7 @@ A tabela acima é a ordem padrão. Para começar por outro treino (ex.: fez peit
 - **Trocar**: cada exercício tem 1–3 derivações (para quando o aparelho estiver ocupado).
 - **Pular**: cada exercício (e o aquecimento/alongamento) pode ser pulado e desfeito.
 - **Criar treino**: em **⇄ Trocar treino → Criar treino**, escolha os músculos (peito, ombros, tríceps, costas, bíceps, quadríceps, glúteos, panturrilha…). O app sugere os exercícios, pesados → leves, e dá para tirar, incluir e reordenar. O treino criado aparece na troca de treino e pode ser editado depois (**✎ Editar treino**).
-- **Minha semana**: em **Dicas → Ajustes → Montar minha semana** (ou na troca de treino), escolha o treino de cada dia, de segunda a domingo — do plano, criado por você ou descanso.
+- **Minha semana**: em **Dicas → Sua semana → Montar minha semana** (ou na troca de treino), escolha o treino de cada dia, de segunda a domingo — do plano, criado por você ou descanso.
 - **Carga**: anote o peso usado; o app mostra a última carga e a evolução na aba Progresso.
 - **Dicas**: progressão de carga, alimentação (calculadora de proteína/água), sono e ajuste de nível (iniciante / intermediário / avançado).
 - Funciona **offline** depois de instalado. Os dados ficam salvos só no próprio iPhone.
@@ -38,13 +38,13 @@ O iPhone precisa abrir o app por um endereço **https**, então os arquivos têm
 
 **Opção A — GitHub Pages** (gratuito e permanente)
 1. Crie uma conta em github.com (se ainda não tiver).
-2. Crie um repositório público e envie estes arquivos: `index.html`, `styles.css`, `app.js`, `plano.js`, `sw.js`, `manifest.webmanifest` e a pasta `icons/`.
+2. Faça um **Fork** deste repositório (ou crie um repositório público e envie todos os arquivos do projeto, incluindo as pastas `icons/` e `imagens/`).
 3. No repositório: **Settings → Pages → Branch: main / (root) → Save**.
 4. Em ~1 minuto o endereço fica pronto: `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`.
 
 **Opção B — Netlify Drop**
 1. Acesse app.netlify.com/drop e crie uma conta gratuita.
-2. Arraste uma pasta com os arquivos listados acima para a página.
+2. Arraste a pasta do projeto para a página.
 3. Use o endereço `https://….netlify.app` que aparecer.
 
 **No iPhone:**
@@ -56,7 +56,7 @@ O iPhone precisa abrir o app por um endereço **https**, então os arquivos têm
 ## Editar o treino
 
 Os exercícios estão em `plano.js` (séries, repetições, descanso, dicas e derivações).
-Depois de alterar e publicar de novo, aumente a versão em `sw.js` (`treino-v2` → `treino-v3`) para o iPhone baixar a atualização.
+Depois de alterar e publicar de novo, aumente a versão em `sw.js` (`treino-v15` → `treino-v16`) e em `app.js` (`APP_VERSION`, mesmo número) para o iPhone baixar a atualização.
 
 Para testar no computador: `python -m http.server 5317` nesta pasta e abra http://localhost:5317.
 
