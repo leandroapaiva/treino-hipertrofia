@@ -58,7 +58,7 @@ O app se atualiza sozinho quando há versão nova.
 
 ## Quer melhorar o app? Venha junto! 🙌
 
-O projeto é **aberto**: qualquer pessoa pode baixar, usar, adaptar para a sua academia e mandar melhorias. Não precisa ser especialista: correção de texto, ideia de exercício e relato de problema também ajudam muito.
+O projeto é **aberto e gratuito**: qualquer pessoa pode baixar, usar, adaptar para o seu treino e mandar melhorias (só não pode ser usado para fins comerciais, veja a [licença](#licença)). Não precisa ser especialista: correção de texto, ideia de exercício e relato de problema também ajudam muito.
 
 ### Rodar no seu computador
 
@@ -127,8 +127,12 @@ Achou um problema ou teve uma ideia? [Abra uma issue](https://github.com/leandro
 
 ## Licença
 
-Copyright © 2026 leandroapaiva. Distribuído sob a [GNU GPL v3](LICENSE) ou qualquer versão posterior.
+Copyright © 2026 leandroapaiva. Código, textos, plano de treino e ilustrações estão sob a licença [Creative Commons Atribuição-NãoComercial-CompartilhaIgual 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.pt-br) (CC BY-NC-SA 4.0). Veja o arquivo [LICENSE](LICENSE).
 
-Você pode usar, copiar, modificar e distribuir à vontade. Se distribuir uma versão modificada, ela também precisa ser **aberta, sob a GPL, com o código-fonte disponível**. Assim, as melhorias feitas a partir deste projeto continuam livres para todo mundo.
+- ✅ **Pode:** usar, copiar e distribuir **de graça**, e modificar como quiser.
+- ✅ **Precisa:** dar o crédito, com o link para este projeto, e manter a mesma licença nas versões modificadas que distribuir.
+- 🚫 **Não pode:** uso comercial, como vender o app, cobrar pelo acesso ou incluí-lo em um produto ou serviço pago.
+
+Quer usar comercialmente? [Abra uma issue](https://github.com/leandroapaiva/treino-hipertrofia/issues) para conversar com o autor.
 
 Ao enviar um Pull Request, você concorda que a sua contribuição seja publicada sob a mesma licença.
