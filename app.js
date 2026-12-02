@@ -3,7 +3,7 @@
 
   const PLAN = window.PLANO;
   const STORE_KEY = 'treino-hipertrofia:v1';
-  const APP_VERSION = 'v13'; // manter igual ao CACHE do sw.js ('treino-v13')
+  const APP_VERSION = 'v14'; // manter igual ao CACHE do sw.js ('treino-v14')
   const WEEKDAYS = [
     { key: 'seg', nome: 'Segunda', curto: 'SEG' },
     { key: 'ter', nome: 'Terça', curto: 'TER' },
@@ -58,6 +58,8 @@
   S.body = S.body || [];       // peso e medidas: [{ d, peso, cintura, braco, peito, coxa }]
   S.deload = S.deload || [];   // semanas (segunda-feira) marcadas como descarga
   S.modes = S.modes || {};     // tipo de carga por exercício: { id: 'piramide' } (padrão: carga única)
+  S.custom = S.custom || [];   // treinos criados pelo usuário: [{ key, nome, alvos: [grupo], ex: [id], arquivado? }]
+  S.semana = S.semana || null; // semana montada pelo usuário: 7 chaves de treino (seg → dom); null = sequência padrão
   const MUSC = window.MUSCULOS || { grupos: [], exercicio: {} };
   const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch { /* sem espaço / modo privado */ } };
 
@@ -74,11 +76,17 @@
   /* ───────────────────────── qual treino cai em cada dia ───────────────────────── */
   /** Sequência padrão deslocada por S.offset (segunda a sábado); domingo = descanso. */
   const rotation = i => i === 6 ? REST : CYCLE[(i + (S.offset || 0)) % CYCLE.length];
-  /** Dia já iniciado mantém o treino que foi feito nele; os demais seguem a sequência. */
+  /** Treino planejado para o dia: a semana montada pelo usuário ou, sem ela, a sequência padrão. */
+  function planned(i) {
+    if (S.semana) { const t = treinoByKey(S.semana[i]); return t && !t.arquivado ? t : REST; }
+    return rotation(i);
+  }
+  /** Dia já iniciado (ou trocado à mão) mantém o seu treino; os demais seguem o planejado. */
   function workoutFor(i, wk = weekKey()) {
     const st = S.weeks[wk] && S.weeks[wk][WEEKDAYS[i].key];
-    if (st && st.w && TREINO_BY_KEY[st.w] && (st.pin || hasProgress(st))) return TREINO_BY_KEY[st.w];
-    return rotation(i);
+    const t = st && st.w && treinoByKey(st.w);
+    if (t && (st.pin || hasProgress(st))) return t;
+    return planned(i);
   }
   /** Estado do dia para edição, registrando qual treino está sendo feito. */
   function touchDay(i) {
@@ -98,7 +106,7 @@
       const date = dateKeyOf(wk, i);
       if (!hasProgress(st) || date >= today) return;
       const t = workoutFor(i, wk);
-      if (!t.descanso && (!last || date > last.date)) last = { date, t };
+      if (CYCLE.includes(t) && (!last || date > last.date)) last = { date, t }; // só treinos do plano
     }));
     if (!last) return null;
     return { last: last.t, date: fromYmd(last.date), next: CYCLE[(CYCLE.indexOf(last.t) + 1) % CYCLE.length] };
@@ -127,6 +135,91 @@
     return out;
   }
   const EX_INDEX = Object.fromEntries(allExercises().map(o => [o.ex.id, o]));
+
+  /** Exercício dentro do treino do dia (a posição e se é abdômen mudam o número de séries). */
+  function exCtx(exId, d = workoutFor(ui.day)) {
+    for (const [list, isCore] of [[d.exercicios || [], false], [d.abdomen || [], true]]) {
+      const pos = list.findIndex(e => e.id === exId);
+      if (pos >= 0) return { ex: list[pos], pos, isCore };
+    }
+    return EX_INDEX[exId];
+  }
+
+  /* ───────────────────────── treinos personalizados ───────────────────────── */
+  // Grupos musculares (alvos) e a biblioteca de exercícios do plano em cada um
+  const ALVOS = (MUSC.alvos || []).map((a, rank) => ({ ...a, rank, ex: a.ex.filter(id => EX_INDEX[id]) }));
+  const ALVO_BY_KEY = Object.fromEntries(ALVOS.map(a => [a.key, a]));
+  const ALVO_OF = {};
+  ALVOS.forEach(a => a.ex.forEach(id => { ALVO_OF[id] = a.key; }));
+  // exercício novo no plano sem grupo detalhado: entra no grupo de volume equivalente
+  Object.keys(EX_INDEX).forEach(id => {
+    if (ALVO_OF[id]) return;
+    const g = MUSC.exercicio[id] === 'costas' ? 'costas-espessura' : MUSC.exercicio[id];
+    const a = ALVO_BY_KEY[g] || (EX_INDEX[id].isCore ? ALVO_BY_KEY.abdomen : null);
+    if (a) { a.ex.push(id); ALVO_OF[id] = a.key; }
+  });
+  /** Ordem no treino: compostos (descanso longo) primeiro, depois por grupo e preferência. */
+  const exRank = id => { const a = ALVO_BY_KEY[ALVO_OF[id]]; return [EX_INDEX[id].ex.desc >= 90 ? 0 : 1, a ? a.rank : 99, a ? a.ex.indexOf(id) : 0]; };
+  const byRank = (x, y) => { const a = exRank(x), b = exRank(y); return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; };
+  const byAlvo = (a, b) => ALVO_BY_KEY[a].rank - ALVO_BY_KEY[b].rank;
+
+  /** Sugestão para os grupos escolhidos: ~7 exercícios (grupos grandes ganham mais; até 4 por grupo), pesados → leves. */
+  function suggestEx(alvos) {
+    const main = alvos.filter(k => k !== 'abdomen' && ALVO_BY_KEY[k]);
+    const totW = main.reduce((s, k) => s + ALVO_BY_KEY[k].peso, 0);
+    const out = [];
+    main.forEach(k => {
+      const a = ALVO_BY_KEY[k];
+      out.push(...a.ex.slice(0, Math.min(a.ex.length, 4, Math.max(1, Math.round(7 * a.peso / totW)))));
+    });
+    out.sort(byRank);
+    if (alvos.includes('abdomen') && ALVO_BY_KEY.abdomen) out.push(...ALVO_BY_KEY.abdomen.ex.slice(0, main.length ? 1 : 3));
+    return out;
+  }
+  const alvosOfEx = ids => [...new Set(ids.map(id => ALVO_OF[id]).filter(Boolean))].sort(byAlvo);
+  function customName(ids, alvos) {
+    const ks = ids.length ? alvosOfEx(ids) : [...alvos].sort(byAlvo);
+    const n = [...new Set(ks.map(k => ALVO_BY_KEY[k].nome.replace(/ \(.*\)$/, '')))];
+    return n.length > 3 ? `${n.slice(0, 3).join(' + ')} +${n.length - 3}` : n.join(' + ') || 'Meu treino';
+  }
+  /** Minutos estimados: séries × (descanso + ~40 s de execução) + aquecimento e alongamento. */
+  const estMinutes = exs => Math.max(20, Math.round((exs.reduce((s, e) => s + e.series * ((e.desc || 60) + 40), 0) / 60 + 12) / 5) * 5);
+
+  /** Monta o treino completo (aquecimento → exercícios → abdômen → cardio → alongamento) a partir do que o usuário escolheu. */
+  function buildCustom(def) {
+    const ids = def.ex.filter(id => EX_INDEX[id]);
+    const exs = ids.map(id => EX_INDEX[id].ex);
+    const ks = alvosOfEx(ids);
+    const has = r => ks.some(k => ALVO_BY_KEY[k].regiao === r);
+    const aquecimento = [{ nome: 'Cardio leve', det: '5 min de bike, esteira ou elíptico em ritmo leve' }];
+    if (has('sup')) aquecimento.push({ nome: 'Mobilidade de ombros', det: 'Rotação com bastão ou elástico — 2 × 15' });
+    if (ks.some(k => /^(costas|trapezio|ombro-posterior)/.test(k))) aquecimento.push({ nome: 'Abertura com elástico', det: 'Band pull-apart — 2 × 15' });
+    if (has('inf')) aquecimento.push({ nome: 'Agachamento sem peso', det: '2 × 15' });
+    if (ks.includes('posterior') || ks.includes('gluteos')) aquecimento.push({ nome: 'Mobilidade de quadril', det: '“Bom dia” sem peso — 2 × 10' });
+    if (exs.some(e => e.carga !== false && ALVO_OF[e.id] !== 'abdomen')) aquecimento.push({ nome: 'Séries de aproximação', det: 'No primeiro exercício: 1 × 12 bem leve e 1 × 6 com ~60% da carga de trabalho' });
+    const seen = new Set(), alongamento = [];
+    ks.forEach(k => { const s = ALVO_BY_KEY[k].alongar; if (s && !seen.has(s.nome)) { seen.add(s.nome); alongamento.push(s); } });
+    if (!alongamento.length) alongamento.push({ nome: 'Alongamento geral', det: '5 min: quadril, ombros e coluna' });
+    const count = {}; ids.forEach(id => { count[ALVO_OF[id]] = (count[ALVO_OF[id]] || 0) + 1; });
+    const top = [...ks].sort((a, b) => (count[b] - count[a]) || byAlvo(a, b))[0]; // grupo com mais exercícios
+    const min = estMinutes(exs);
+    return {
+      key: def.key, custom: true, arquivado: !!def.arquivado,
+      titulo: def.nome, tag: top ? ALVO_BY_KEY[top].curto : 'Treino',
+      foco: ks.map(k => ALVO_BY_KEY[k].nome).join(' · ') || 'Treino personalizado',
+      duracao: `${min}–${min + 10} min`,
+      aquecimento,
+      exercicios: exs.filter(e => ALVO_OF[e.id] !== 'abdomen'),
+      abdomen: exs.filter(e => ALVO_OF[e.id] === 'abdomen'),
+      cardio: { nome: 'Cardio leve (opcional)', det: has('inf') ? 'Se quiser, 10 min de caminhada leve.' : '10 min de caminhada na esteira inclinada ou bike, ritmo leve.' },
+      alongamento
+    };
+  }
+  let CUSTOM = {};
+  const rebuildCustom = () => { CUSTOM = Object.fromEntries(S.custom.map(d => [d.key, buildCustom(d)])); };
+  rebuildCustom();
+  const treinoByKey = k => TREINO_BY_KEY[k] || CUSTOM[k];
+  const activeCustom = () => S.custom.filter(d => !d.arquivado).map(d => CUSTOM[d.key]);
 
   /** Lista ordenada de "unidades" do dia: cada item de checklist ou cada série. */
   function units(d, wk) {
@@ -267,6 +360,7 @@
           ${nEx ? `<span class="chip">${nEx} exercícios</span>` : '<span class="chip">Recuperação</span>'}
           ${isDeload() && nEx ? '<span class="chip">📉 Descarga</span>' : ''}
           ${di >= todayIdx() ? `<button class="chip chip-btn" data-pick-workout>⇄ ${d.descanso ? 'Quero treinar' : 'Trocar treino'}</button>` : ''}
+          ${d.custom && !d.arquivado ? `<button class="chip chip-btn" data-cx-edit="${d.key}">✎ Editar treino</button>` : ''}
         </div>
       </div>
       <div class="ring" id="ring" style="--p:${p.pct}"><span>${p.pct}%<small>feito</small></span></div>
@@ -296,6 +390,7 @@
     const n = setsFor(ex, pos, isCore);
     const arr = st.done[ex.id] || [];
     const complete = Array.from({ length: n }, (_, i) => !!arr[i]).every(Boolean);
+    const skipped = complete && !!(st.skip && st.skip[ex.id]); // pulado: esconde "Como foi?"
     const hasLoad = ex.carga !== false;
     const today = ymd(new Date());
     let loadHtml = '', fbHtml = '';
@@ -358,8 +453,9 @@
       </div>
       <div class="sets" role="group" aria-label="Séries">
         ${Array.from({ length: n }, (_, i) => `<button class="set ${arr[i] ? 'on' : ''}" data-set="${ex.id}" data-i="${i}" aria-label="Série ${i + 1}" aria-pressed="${!!arr[i]}"><b><span>${i + 1}</span></b><small>${esc(ex.reps.replace(' cada perna', '').replace(' cada lado', ''))}</small></button>`).join('')}
+        <button class="skip-btn skip-ex" data-skip-ex="${ex.id}">${complete ? 'Desfazer' : 'Pular'}</button>
       </div>
-      ${fbHtml}
+      ${skipped ? '' : fbHtml}
       ${loadHtml}
       <details class="how" data-how="${ex.id}" ${ui.open.has(ex.id) ? 'open' : ''}>
         <summary>Como fazer</summary>
@@ -396,9 +492,11 @@
         `<div class="list">${d.aquecimento.map((it, i) => checkItem('w' + i, it, st)).join('')}</div>`,
         warmDone);
       let num = 1;
-      html += block(step++, 'Treino principal', 'pesados → leves',
-        d.exercicios.map((ex, pos) => exerciseCard(ex, num++, pos, false, st)).join(''),
-        d.exercicios.every((ex, pos) => exDone(ex, pos, false)));
+      if (d.exercicios.length) {
+        html += block(step++, 'Treino principal', 'pesados → leves',
+          d.exercicios.map((ex, pos) => exerciseCard(ex, num++, pos, false, st)).join(''),
+          d.exercicios.every((ex, pos) => exDone(ex, pos, false)));
+      }
       if (d.abdomen && d.abdomen.length) {
         html += block(step++, 'Abdômen', '',
           d.abdomen.map((ex, pos) => exerciseCard(ex, num++, pos, true, st)).join(''),
@@ -455,7 +553,10 @@
     });
     $$('.ex').forEach(card => {
       const s = $$('.set', card);
-      card.classList.toggle('complete', s.length > 0 && s.every(x => x.classList.contains('on')));
+      const complete = s.length > 0 && s.every(x => x.classList.contains('on'));
+      card.classList.toggle('complete', complete);
+      const sk = $('[data-skip-ex]', card);
+      if (sk) sk.textContent = complete ? 'Desfazer' : 'Pular';
     });
     markNext();
   }
@@ -903,10 +1004,16 @@
           ${Object.entries(LEVELS).map(([k, v]) => `<button role="radio" aria-checked="${S.level === k}" class="${S.level === k ? 'on' : ''}" data-level="${k}">${v.label}</button>`).join('')}
         </div>
         <p class="seg-help">${LEVELS[S.level].help}</p>
-        <p style="margin:18px 0 10px">Ordem da semana</p>
-        <div class="order">${WEEKDAYS.map((wd, i) => { const t = rotation(i); return `<div><span>${wd.curto}</span><b>${esc(t.titulo)}</b><small>${esc(t.tag)}</small></div>`; }).join('')}</div>
-        <p class="seg-help">Para mudar, toque em <b>⇄ Trocar treino</b> no dia desejado.</p>
-        ${S.offset ? '<div class="btn-row"><button class="btn" data-reset-order>Voltar à ordem padrão (segunda = Empurrar A)</button></div>' : ''}
+        <p style="margin:18px 0 10px">${S.semana ? 'Sua semana' : 'Ordem da semana'}</p>
+        <div class="order">${WEEKDAYS.map((wd, i) => { const t = planned(i); return `<div><span>${wd.curto}</span><b>${esc(t.titulo)}</b><small>${esc(t.tag)}</small></div>`; }).join('')}</div>
+        <p class="seg-help">Monte a semana escolhendo o treino de cada dia, de segunda a domingo — inclusive treinos que você cria escolhendo os músculos. Para mudar só um dia, toque em <b>⇄ Trocar treino</b> nele.</p>
+        <div class="btn-row">
+          <button class="btn" data-week-open>📅 Montar minha semana</button>
+          <button class="btn" data-cx-new data-from="dicas">＋ Criar treino</button>
+          ${S.offset || S.semana ? '<button class="btn" data-reset-order>Voltar à ordem padrão (segunda = Empurrar A)</button>' : ''}
+        </div>
+        ${(() => { const mine = activeCustom(); return mine.length ? `<p style="margin:18px 0 10px">Seus treinos</p>
+          <div class="order my-workouts">${mine.map(t => `<div><b>${esc(t.titulo)}</b><small>${esc(t.foco)}</small><button class="opt-edit" data-cx-edit="${t.key}" data-from="dicas" aria-label="Editar ${esc(t.titulo)}">✎</button></div>`).join('')}</div>` : ''; })()}
         <p style="margin:18px 0 10px">App Saúde</p>
         <label class="switch-row"><input type="checkbox" switch data-health-auto ${S.health.auto ? 'checked' : ''}><span>Enviar automaticamente ao concluir o treino</span></label>
         <p class="seg-help">Usa um atalho do app Atalhos, configurado uma vez. Sem isso ligado, dá para enviar à mão no fim de cada treino.</p>
@@ -941,7 +1048,7 @@
 
   /* ───────────────────────── derivações ───────────────────────── */
   function openAlts(exId) {
-    const { ex, pos, isCore } = EX_INDEX[exId];
+    const { ex, pos, isCore } = exCtx(exId);
     const cur = S.swaps[exId] || 0;
     const opt = (i, nome, nota, orig) => {
       const img = imgOf(nome);
@@ -957,7 +1064,7 @@
     `;
     $('#sheet').hidden = false;
   }
-  const closeSheet = () => { $('#sheet').hidden = true; };
+  const closeSheet = () => { $('#sheet').hidden = true; ui.draft = null; };
 
   /* ───────────────────────── ilustração ampliada ───────────────────────── */
   function openImage(exId) {
@@ -1091,47 +1198,230 @@
   }
 
   /* ───────────────────────── trocar treino do dia ───────────────────────── */
+  const quandoTxt = i => i === todayIdx() ? 'hoje' : `${i >= 5 ? 'no' : 'na'} ${WEEKDAYS[i].nome.toLowerCase()}`;
+  const openSheet = () => { $('#sheet').hidden = false; $('.sheet-panel').scrollTop = 0; };
+
   function openWorkoutPicker(i) {
     const cur = workoutFor(i);
     const sug = suggestion();
-    const quando = i === todayIdx() ? 'hoje' : `${i >= 5 ? 'no' : 'na'} ${WEEKDAYS[i].nome.toLowerCase()}`;
-    const opt = (t, extra) => `<button class="opt ${t === cur ? 'on' : ''}" data-workout="${t.key}" data-for="${i}">
+    const opt = (t, extra) => `<button class="opt ${t.key === cur.key ? 'on' : ''}" data-workout="${t.key}" data-for="${i}">
       <span class="radio"></span><span class="ct"><b>${esc(t.titulo)}${extra || ''}</b><small>${esc(t.foco)}</small></span>
     </button>`;
+    const mine = activeCustom();
+    const sub = S.semana
+      ? 'A troca vale só para este dia. Para mudar a semana toda, use <b>Montar minha semana</b>.'
+      : i === 6
+        ? 'Domingo é dia de descanso, mas se quiser treinar, escolha o treino. Com um treino do plano, a segunda-feira continua a sequência.'
+        : 'Com um treino do plano, os dias seguintes continuam a sequência Empurrar → Puxar → Pernas. Os seus treinos valem só para este dia.';
     $('#sheet-body').innerHTML = `
-      <h3 id="sheet-title">Qual treino você vai fazer ${quando}?</h3>
-      <p class="sub">${i === 6
-        ? 'Domingo é dia de descanso, mas se quiser treinar, escolha o treino. A segunda-feira continua a sequência.'
-        : 'Os dias seguintes continuam a sequência Empurrar → Puxar → Pernas. O domingo segue como descanso.'}
-        ${sug ? `<br>Último treino registrado: <b>${esc(sug.last.titulo)}</b> em ${ddmm(sug.date)}.` : ''}</p>
+      <h3 id="sheet-title">Qual treino você vai fazer ${quandoTxt(i)}?</h3>
+      <p class="sub">${sub}${sug ? `<br>Último treino do plano: <b>${esc(sug.last.titulo)}</b> em ${ddmm(sug.date)}.` : ''}</p>
+      ${mine.length ? `<p class="pick-h">Seus treinos</p>
+        ${mine.map(t => `<div class="opt-row">${opt(t)}<button class="opt-edit" data-cx-edit="${t.key}" data-for="${i}" aria-label="Editar ${esc(t.titulo)}">✎</button></div>`).join('')}` : ''}
+      <button class="btn cx-new" data-cx-new data-for="${i}">＋ Criar treino escolhendo os músculos</button>
+      <p class="pick-h">Plano</p>
       ${CYCLE.map(t => opt(t, sug && sug.next === t ? '<span class="tag-orig">SUGERIDO</span>' : '')).join('')}
-      ${i === 6 ? opt(REST, '') : ''}
+      ${opt(REST, '')}
+      <button class="btn cx-week" data-week-open>📅 Montar minha semana</button>
     `;
-    $('#sheet').hidden = false;
+    openSheet();
   }
 
   function applyWorkout(i, key) {
-    const chosen = TREINO_BY_KEY[key];
+    const chosen = treinoByKey(key);
+    if (!chosen) return;
     const wd = WEEKDAYS[i];
-    if (workoutFor(i) === chosen) { closeSheet(); return; }
+    if (workoutFor(i).key === key) { closeSheet(); return; }
     if (hasProgress(peekDayState(wd.key)) &&
         !confirm('Você já marcou itens neste dia. Trocar o treino vai desmarcá-los. Continuar?')) return;
     const st = dayState(wd.key);
-    st.done = {}; st.finished = false;
+    st.done = {}; st.finished = false; delete st.skip;
     delete st.w; delete st.pin;
-    if (i === 6) {
-      if (!chosen.descanso) {
+    const dia = i === todayIdx() ? 'Hoje' : wd.nome;
+    let msg;
+    if (!S.semana && CYCLE.includes(chosen)) {
+      // sequência padrão: um treino do plano reorganiza a semana
+      if (i === 6) {
         // treino extra no domingo: fixa só o domingo e a segunda continua a sequência
         st.w = chosen.key; st.pin = true;
         S.offset = (CYCLE.indexOf(chosen) + 1) % CYCLE.length;
+      } else {
+        S.offset = ((CYCLE.indexOf(chosen) - i) % CYCLE.length + CYCLE.length) % CYCLE.length;
       }
+      msg = `${dia}: ${chosen.titulo} — semana reorganizada`;
     } else {
-      S.offset = ((CYCLE.indexOf(chosen) - i) % CYCLE.length + CYCLE.length) % CYCLE.length;
+      // treino próprio, descanso ou semana montada: muda só este dia
+      if (planned(i).key !== key) { st.w = chosen.key; st.pin = true; }
+      msg = chosen.descanso ? `${dia}: descanso 😴` : `${dia}: ${chosen.titulo}`;
     }
     save(); closeSheet();
     ui.open.clear();
     render(); window.scrollTo(0, 0);
-    toast(chosen.descanso ? 'Domingo de descanso 😴' : `${i === todayIdx() ? 'Hoje' : wd.nome}: ${chosen.titulo} — semana reorganizada`);
+    toast(msg);
+  }
+
+  /* ───────────────────────── criar / editar treino ───────────────────────── */
+  /** from: de onde veio ('picker' volta para a escolha do dia, 'week' para a semana; outro valor só fecha). */
+  function openCustomEditor(key, forDay, from) {
+    const def = key && S.custom.find(c => c.key === key);
+    ui.draft = def
+      ? { key, nome: def.nome, alvos: [...def.alvos], ex: def.ex.filter(id => EX_INDEX[id]), touched: true, forDay, from, adding: false, all: false }
+      : { key: null, nome: '', alvos: [], ex: [], touched: false, forDay, from, adding: false, all: false };
+    renderCustomEditor();
+    openSheet();
+  }
+
+  function renderCustomEditor() {
+    const D = ui.draft, panel = $('.sheet-panel'), y = panel.scrollTop;
+    const chip = a => { const on = D.alvos.includes(a.key); return `<button class="cx-chip ${on ? 'on' : ''}" data-cx-alvo="${a.key}" aria-pressed="${on}">${esc(a.nome)}</button>`; };
+    const region = (r, label) => {
+      const list = ALVOS.filter(a => a.regiao === r && a.ex.length);
+      return list.length ? `<p class="cx-region">${label}</p><div class="cx-chips">${list.map(chip).join('')}</div>` : '';
+    };
+    const exs = D.ex.map(id => EX_INDEX[id].ex);
+    const sets = exs.reduce((s, e) => s + e.series, 0);
+    const min = estMinutes(exs);
+    const row = (id, i) => {
+      const ex = EX_INDEX[id].ex, v = variant(ex), img = imgOf(v.nome), a = ALVO_BY_KEY[ALVO_OF[id]];
+      return `<div class="cx-row">
+        ${img ? `<img class="cx-img" src="${img}" alt="" loading="lazy" decoding="async" width="36" height="48">` : '<span class="cx-img"></span>'}
+        <span class="ct"><b>${esc(v.nome)}</b><small>${a ? `${esc(a.nome)} · ` : ''}${ex.series} × ${esc(ex.reps)}</small></span>
+        <span class="cx-actions">
+          <button data-cx-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir ${esc(v.nome)}">↑</button>
+          <button data-cx-move="${i}" data-dir="1" ${i === D.ex.length - 1 ? 'disabled' : ''} aria-label="Descer ${esc(v.nome)}">↓</button>
+          <button data-cx-del="${i}" aria-label="Remover ${esc(v.nome)}">✕</button>
+        </span>
+      </div>`;
+    };
+    let lib = '';
+    if (D.adding) {
+      const groups = ALVOS.filter(a => D.all || !D.alvos.length || D.alvos.includes(a.key));
+      const items = groups.map(a => {
+        const free = a.ex.filter(id => !D.ex.includes(id));
+        if (!free.length) return '';
+        return `<p class="cx-region">${esc(a.nome)}</p>${free.map(id => {
+          const ex = EX_INDEX[id].ex, v = variant(ex);
+          return `<button class="cx-add" data-cx-add="${id}" aria-label="Adicionar ${esc(v.nome)}"><span class="ct"><b>${esc(v.nome)}</b><small>${ex.series} × ${esc(ex.reps)} · ${esc(equipOf(v.nome))}</small></span><span class="cx-plus" aria-hidden="true">＋</span></button>`;
+        }).join('')}`;
+      }).join('');
+      lib = `<div class="cx-lib">
+        ${items || '<p class="seg-help">Todos os exercícios desses grupos já estão no treino.</p>'}
+        ${D.alvos.length ? `<button class="link-btn" data-cx-all>${D.all ? 'Mostrar só os músculos escolhidos' : 'Mostrar todos os músculos'}</button>` : ''}
+      </div>`;
+    }
+    const foot = D.forDay != null && !D.key
+      ? `<button class="btn btn-accent" data-cx-save="use">Salvar e usar ${quandoTxt(D.forDay)}</button><button class="btn" data-cx-save="only">Só salvar</button>`
+      : `<button class="btn btn-accent" data-cx-save="only">${D.key ? 'Salvar alterações' : 'Salvar treino'}</button>`;
+    $('#sheet-body').innerHTML = `
+      <h3 id="sheet-title">${D.key ? 'Editar treino' : 'Novo treino'}</h3>
+      <p class="sub">Escolha os músculos que quer treinar — quantos quiser. O app sugere os exercícios (pesados → leves) e você ajusta como preferir.</p>
+      <label class="cx-name"><span>Nome do treino</span>
+        <input type="text" id="cx-name" maxlength="40" enterkeyhint="done" autocomplete="off" value="${esc(D.nome)}" placeholder="${esc(customName(D.ex, D.alvos))}">
+      </label>
+      <p class="cx-h">O que você vai treinar?</p>
+      ${region('sup', 'Superiores')}${region('inf', 'Inferiores')}${region('core', 'Core')}
+      <p class="cx-h">Exercícios${D.ex.length ? `<small>${D.ex.length} · ${sets} séries · ⏱ ~${min}–${min + 10} min</small>` : ''}</p>
+      ${D.ex.length ? `<div class="cx-list">${D.ex.map(row).join('')}</div>` : '<p class="seg-help cx-empty">Toque nos músculos acima para ver a sugestão de exercícios.</p>'}
+      <button class="btn cx-addbtn" data-cx-adding aria-expanded="${D.adding}">${D.adding ? 'Fechar a lista' : '＋ Adicionar exercício'}</button>
+      ${lib}
+      <div class="cx-foot">
+        ${foot}
+        <button class="btn" data-cx-cancel>Cancelar</button>
+        ${D.key ? '<button class="btn danger" data-cx-remove>Excluir treino</button>' : ''}
+      </div>`;
+    panel.scrollTop = y;
+  }
+
+  /** Liga/desliga um músculo. Antes de qualquer ajuste manual, refaz a sugestão inteira; depois, só soma ou tira aquele grupo. */
+  function toggleAlvo(k) {
+    const D = ui.draft;
+    const on = !D.alvos.includes(k);
+    D.alvos = on ? [...D.alvos, k].sort(byAlvo) : D.alvos.filter(x => x !== k);
+    if (!D.touched) D.ex = suggestEx(D.alvos);
+    else if (on) D.ex.push(...suggestEx(D.alvos).filter(id => ALVO_OF[id] === k && !D.ex.includes(id)));
+    else D.ex = D.ex.filter(id => ALVO_OF[id] !== k);
+    renderCustomEditor();
+  }
+
+  function leaveEditor(D) {
+    ui.draft = null;
+    if (D.from === 'picker' && D.forDay != null) { render(); openWorkoutPicker(D.forDay); return; }
+    if (D.from === 'week') { openWeekEditor(ui.weekDraft); return; }
+    closeSheet();
+    const y = window.scrollY; render(); window.scrollTo(0, y);
+  }
+
+  function saveCustom(use) {
+    const D = ui.draft;
+    if (!D.ex.length) { toast('Escolha pelo menos um exercício'); return; }
+    const nome = D.nome.trim() || customName(D.ex, D.alvos);
+    let def = D.key && S.custom.find(c => c.key === D.key);
+    if (def) Object.assign(def, { nome, alvos: D.alvos, ex: D.ex });
+    else { def = { key: 'u' + Date.now().toString(36), nome, alvos: D.alvos, ex: D.ex, criado: ymd(new Date()) }; S.custom.push(def); }
+    save(); rebuildCustom();
+    if (use) { ui.draft = null; closeSheet(); applyWorkout(D.forDay, def.key); render(); return; }
+    toast(D.key ? 'Treino atualizado' : `Treino “${nome}” criado`);
+    leaveEditor(D);
+  }
+
+  function removeCustom() {
+    const D = ui.draft, def = S.custom.find(c => c.key === D.key);
+    if (!def) return;
+    const inWeek = S.semana && S.semana.includes(def.key);
+    if (!confirm(`Excluir o treino “${def.nome}”?${inWeek ? ' Os dias da sua semana com ele passam a ser descanso.' : ''} O histórico dos dias já treinados continua salvo.`)) return;
+    def.arquivado = true; // some das listas, mas os dias já feitos continuam mostrando o treino
+    if (S.semana) S.semana = S.semana.map(k => (k === def.key ? REST.key : k));
+    Object.values(S.weeks).forEach(w => Object.values(w).forEach(st => {
+      if (st.w === def.key && !hasProgress(st)) { delete st.w; delete st.pin; }
+    }));
+    save(); rebuildCustom();
+    toast('Treino excluído');
+    leaveEditor(D);
+  }
+
+  /* ───────────────────────── montar a semana ───────────────────────── */
+  function weekSummary(keys) {
+    const rest = keys.filter(k => { const t = treinoByKey(k); return !t || t.descanso; }).length;
+    const train = 7 - rest;
+    let s = `${train} ${train === 1 ? 'dia' : 'dias'} de treino · ${rest} de descanso`;
+    if (!rest) s += ' — ⚠️ sem descanso: o músculo cresce na recuperação, reserve ao menos 1 dia.';
+    else if (train < 3) s += ' — com menos de 3 treinos por semana o ganho de massa fica mais lento.';
+    return s;
+  }
+
+  function openWeekEditor(draft) {
+    ui.weekDraft = draft || (S.semana ? [...S.semana] : WEEKDAYS.map((_, i) => planned(i).key));
+    const mine = activeCustom();
+    const select = i => {
+      const v = ui.weekDraft[i];
+      const o = t => `<option value="${t.key}" ${t.key === v ? 'selected' : ''}>${esc(t.titulo)}</option>`;
+      return `<select data-week-day="${i}" aria-label="Treino de ${WEEKDAYS[i].nome}">
+        ${mine.length ? `<optgroup label="Seus treinos">${mine.map(o).join('')}</optgroup>` : ''}
+        <optgroup label="Plano">${CYCLE.map(o).join('')}</optgroup>
+        <option value="${REST.key}" ${v === REST.key ? 'selected' : ''}>Descanso</option>
+      </select>`;
+    };
+    $('#sheet-body').innerHTML = `
+      <h3 id="sheet-title">Minha semana</h3>
+      <p class="sub">Escolha o treino de cada dia, de segunda a domingo. Vale para todas as semanas — no próprio dia, ainda dá para trocar só aquele dia em ⇄ Trocar treino.</p>
+      <div class="wk-list">${WEEKDAYS.map((wd, i) => `<label class="wk-row"><span>${wd.nome}</span>${select(i)}</label>`).join('')}</div>
+      <p class="seg-help" id="wk-sum">${weekSummary(ui.weekDraft)}</p>
+      <button class="btn cx-new" data-cx-new data-from="week">＋ Criar treino escolhendo os músculos</button>
+      <div class="cx-foot">
+        <button class="btn btn-accent" data-week-save>Salvar semana</button>
+        <button class="btn" data-close-sheet>Cancelar</button>
+        ${S.semana || S.offset ? '<button class="btn" data-week-reset>Voltar à sequência padrão do plano</button>' : ''}
+      </div>`;
+    openSheet();
+  }
+
+  /** Ao mudar a semana, dias trocados à mão e ainda não iniciados voltam a seguir o planejado. */
+  function clearPins() {
+    const wk0 = weekKey();
+    Object.keys(S.weeks).forEach(wk => {
+      if (wk < wk0) return;
+      Object.values(S.weeks[wk]).forEach(st => { if (st.pin && !hasProgress(st)) { delete st.pin; delete st.w; } });
+    });
   }
 
   /* ───────────────────────── cronômetro de descanso ───────────────────────── */
@@ -1244,6 +1534,49 @@
       const y = window.scrollY; render(); window.scrollTo(0, y);
       return;
     }
+    // treinos personalizados
+    const forOf = () => (t.dataset.for !== undefined ? +t.dataset.for : null);
+    if (t.dataset.cxNew !== undefined) { openCustomEditor(null, forOf(), t.dataset.from || (forOf() != null ? 'picker' : null)); return; }
+    if (t.dataset.cxEdit !== undefined) { openCustomEditor(t.dataset.cxEdit, forOf(), t.dataset.from || (forOf() != null ? 'picker' : null)); return; }
+    if (ui.draft && t.closest('#sheet-body')) {
+      const D = ui.draft;
+      if (t.dataset.cxAlvo) { toggleAlvo(t.dataset.cxAlvo); return; }
+      if (t.dataset.cxMove !== undefined) {
+        const i = +t.dataset.cxMove, j = i + +t.dataset.dir;
+        if (j >= 0 && j < D.ex.length) { [D.ex[i], D.ex[j]] = [D.ex[j], D.ex[i]]; D.touched = true; renderCustomEditor(); }
+        return;
+      }
+      if (t.dataset.cxDel !== undefined) { D.ex.splice(+t.dataset.cxDel, 1); D.touched = true; renderCustomEditor(); return; }
+      if (t.dataset.cxAdd) {
+        const id = t.dataset.cxAdd, k = ALVO_OF[id];
+        if (!D.ex.includes(id)) D.ex.push(id);
+        if (k && !D.alvos.includes(k)) D.alvos = [...D.alvos, k].sort(byAlvo);
+        D.touched = true; renderCustomEditor();
+        toast(`${variant(EX_INDEX[id].ex).nome}: adicionado no fim`);
+        return;
+      }
+      if (t.dataset.cxAdding !== undefined) { D.adding = !D.adding; renderCustomEditor(); return; }
+      if (t.dataset.cxAll !== undefined) { D.all = !D.all; renderCustomEditor(); return; }
+      if (t.dataset.cxSave) { saveCustom(t.dataset.cxSave === 'use'); return; }
+      if (t.dataset.cxCancel !== undefined) { leaveEditor(D); return; }
+      if (t.dataset.cxRemove !== undefined) { removeCustom(); return; }
+    }
+    if (t.dataset.weekOpen !== undefined) { openWeekEditor(); return; }
+    if (t.dataset.weekSave !== undefined) {
+      S.semana = [...ui.weekDraft]; S.offset = 0;
+      clearPins(); save(); closeSheet();
+      ui.open.clear(); render();
+      toast('Semana salva 📅');
+      return;
+    }
+    if (t.dataset.weekReset !== undefined) {
+      if (!confirm('Voltar à sequência padrão do plano (Empurrar → Puxar → Pernas, domingo de descanso)?')) return;
+      S.semana = null; S.offset = 0;
+      clearPins(); save(); closeSheet(); render();
+      toast('Sequência padrão restaurada');
+      return;
+    }
+
     if (t.dataset.health !== undefined) { sendToHealth(ui.day); return; }
     if (t.dataset.forceUpdate !== undefined) { forceUpdate(); return; }
 
@@ -1294,12 +1627,33 @@
     if (t.dataset.pickWorkout !== undefined) { openWorkoutPicker(ui.day); return; }
     if (t.dataset.workout) { applyWorkout(+t.dataset.for, t.dataset.workout); return; }
     if (t.dataset.resetOrder !== undefined) {
-      S.offset = 0; save(); renderDicas(); toast('Ordem padrão restaurada');
+      if (S.semana && !confirm('Voltar à sequência padrão do plano? A semana que você montou será descartada (seus treinos continuam salvos).')) return;
+      S.offset = 0; S.semana = null; clearPins(); save(); renderDicas(); toast('Ordem padrão restaurada');
       return;
     }
 
     if (t.dataset.tab) { ui.tab = t.dataset.tab; if (ui.tab === 'treino') ui.day = ui.day; render(); window.scrollTo(0, 0); return; }
     if (t.dataset.day !== undefined) { ui.day = +t.dataset.day; ui.open.clear(); render(); window.scrollTo(0, 0); return; }
+
+    // pular exercício inteiro (marca todas as séries, sem cronômetro) ou desfazer
+    if (t.dataset.skipEx !== undefined) {
+      const exId = t.dataset.skipEx;
+      const { ex, pos, isCore } = exCtx(exId);
+      const n = setsFor(ex, pos, isCore);
+      const was = progress(ui.day).finished;
+      const st = touchDay(ui.day);
+      const arr = st.done[exId] || (st.done[exId] = []);
+      const on = !Array.from({ length: n }, (_, i) => !!arr[i]).every(Boolean);
+      for (let i = 0; i < n; i++) arr[i] = on;
+      st.skip = st.skip || {};
+      if (on) st.skip[exId] = true; else delete st.skip[exId];
+      if (!on) st.finished = false;
+      save();
+      toast(`${variant(ex).nome} ${on ? 'pulado' : 'reativado'}`);
+      afterDayChange(was);
+      const y = window.scrollY; render(); window.scrollTo(0, y);
+      return;
+    }
 
     if (t.dataset.set !== undefined) {
       unlockAudio();
@@ -1308,6 +1662,7 @@
       const st = touchDay(ui.day);
       const arr = st.done[exId] || (st.done[exId] = []);
       arr[i] = !arr[i];
+      if (st.skip) delete st.skip[exId]; // marcar/desmarcar à mão desfaz o pulo
       if (!arr[i]) st.finished = false;
       save();
       t.classList.toggle('on', arr[i]);
@@ -1315,7 +1670,7 @@
       afterDayChange(was);
       refreshIndicators();
       if (arr[i] && !progress(ui.day).finished) {
-        const { ex, pos, isCore } = EX_INDEX[exId];
+        const { ex, pos, isCore } = exCtx(exId);
         const n = setsFor(ex, pos, isCore);
         const doneCount = Array.from({ length: n }, (_, k) => !!arr[k]).filter(Boolean).length;
         if (doneCount === n) {
@@ -1401,6 +1756,11 @@
   // Cargas e peso corporal
   document.addEventListener('change', e => {
     const inp = e.target;
+    if (inp.dataset.weekDay !== undefined && ui.weekDraft) {
+      ui.weekDraft[+inp.dataset.weekDay] = inp.value;
+      $('#wk-sum').textContent = weekSummary(ui.weekDraft);
+      return;
+    }
     if (inp.dataset.healthAuto !== undefined) {
       S.health.auto = inp.checked; save();
       toast(inp.checked ? 'Envio automático ao Saúde ligado' : 'Envio automático ao Saúde desligado');
@@ -1440,6 +1800,7 @@
     }
   });
   document.addEventListener('input', e => {
+    if (e.target.id === 'cx-name' && ui.draft) { ui.draft.nome = e.target.value; return; }
     if (e.target.dataset.bodyweight !== undefined) {
       S.bodyWeight = e.target.value; save();
       $('#calc-out').innerHTML = calcOut();
