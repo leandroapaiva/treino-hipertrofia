@@ -127,4 +127,8 @@ Achou um problema ou teve uma ideia? [Abra uma issue](https://github.com/leandro
 
 ## Licença
 
-[MIT](LICENSE): você pode usar, copiar, modificar e distribuir, inclusive em projetos seus, desde que mantenha o aviso de licença.
+Copyright © 2026 leandroapaiva. Distribuído sob a [GNU GPL v3](LICENSE) ou qualquer versão posterior.
+
+Você pode usar, copiar, modificar e distribuir à vontade. Se distribuir uma versão modificada, ela também precisa ser **aberta, sob a GPL, com o código-fonte disponível**. Assim, as melhorias feitas a partir deste projeto continuam livres para todo mundo.
+
+Ao enviar um Pull Request, você concorda que a sua contribuição seja publicada sob a mesma licença.
