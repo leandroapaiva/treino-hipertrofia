@@ -3,7 +3,7 @@
 
   const PLAN = window.PLANO;
   const STORE_KEY = 'treino-hipertrofia:v1';
-  const APP_VERSION = 'v14'; // manter igual ao CACHE do sw.js ('treino-v14')
+  const APP_VERSION = 'v15'; // manter igual ao CACHE do sw.js ('treino-v15')
   const WEEKDAYS = [
     { key: 'seg', nome: 'Segunda', curto: 'SEG' },
     { key: 'ter', nome: 'Terça', curto: 'TER' },
@@ -998,37 +998,44 @@
       </section>
 
       <section class="tip">
+        <h3>📅 Sua semana</h3>
+        <div class="order">${WEEKDAYS.map((wd, i) => { const t = planned(i); return `<div class="${i === todayIdx() ? 'is-today' : ''}"><span>${wd.curto}</span><b>${esc(t.titulo)}</b><small>${esc(t.tag)}</small></div>`; }).join('')}</div>
+        <p class="seg-help">Para mudar só um dia, toque em <b>⇄ Trocar treino</b> no próprio dia.</p>
+        <div class="btn-stack">
+          <button class="btn btn-accent" data-week-open>📅 Montar minha semana</button>
+          <button class="btn" data-cx-new data-from="dicas">＋ Criar treino escolhendo os músculos</button>
+          ${S.offset || S.semana ? '<button class="btn" data-reset-order>↺ Voltar à ordem padrão do plano</button>' : ''}
+        </div>
+        ${(() => { const mine = activeCustom(); return mine.length ? `<h4 class="set-h">Seus treinos</h4>
+          <div class="my-list">${mine.map(t => `<div class="my-item">
+            <div class="my-text"><b>${esc(t.titulo)}</b><span>${esc(t.foco)}</span><small>${t.exercicios.length + t.abdomen.length} exercícios · ⏱ ${esc(t.duracao)}</small></div>
+            <button class="btn my-edit" data-cx-edit="${t.key}" data-from="dicas" aria-label="Editar o treino ${esc(t.titulo)}">✎ Editar</button>
+          </div>`).join('')}</div>` : ''; })()}
+      </section>
+
+      <section class="tip">
         <h3>⚙️ Ajustes</h3>
-        <p style="margin-bottom:10px">Seu nível de treino</p>
+        <h4 class="set-h first">Seu nível de treino</h4>
         <div class="seg" role="radiogroup" aria-label="Nível">
           ${Object.entries(LEVELS).map(([k, v]) => `<button role="radio" aria-checked="${S.level === k}" class="${S.level === k ? 'on' : ''}" data-level="${k}">${v.label}</button>`).join('')}
         </div>
         <p class="seg-help">${LEVELS[S.level].help}</p>
-        <p style="margin:18px 0 10px">${S.semana ? 'Sua semana' : 'Ordem da semana'}</p>
-        <div class="order">${WEEKDAYS.map((wd, i) => { const t = planned(i); return `<div><span>${wd.curto}</span><b>${esc(t.titulo)}</b><small>${esc(t.tag)}</small></div>`; }).join('')}</div>
-        <p class="seg-help">Monte a semana escolhendo o treino de cada dia, de segunda a domingo — inclusive treinos que você cria escolhendo os músculos. Para mudar só um dia, toque em <b>⇄ Trocar treino</b> nele.</p>
-        <div class="btn-row">
-          <button class="btn" data-week-open>📅 Montar minha semana</button>
-          <button class="btn" data-cx-new data-from="dicas">＋ Criar treino</button>
-          ${S.offset || S.semana ? '<button class="btn" data-reset-order>Voltar à ordem padrão (segunda = Empurrar A)</button>' : ''}
-        </div>
-        ${(() => { const mine = activeCustom(); return mine.length ? `<p style="margin:18px 0 10px">Seus treinos</p>
-          <div class="order my-workouts">${mine.map(t => `<div><b>${esc(t.titulo)}</b><small>${esc(t.foco)}</small><button class="opt-edit" data-cx-edit="${t.key}" data-from="dicas" aria-label="Editar ${esc(t.titulo)}">✎</button></div>`).join('')}</div>` : ''; })()}
-        <p style="margin:18px 0 10px">App Saúde</p>
+        <h4 class="set-h">App Saúde</h4>
         <label class="switch-row"><input type="checkbox" switch data-health-auto ${S.health.auto ? 'checked' : ''}><span>Enviar automaticamente ao concluir o treino</span></label>
         <p class="seg-help">Usa um atalho do app Atalhos, configurado uma vez. Sem isso ligado, dá para enviar à mão no fim de cada treino.</p>
-        <div class="btn-row"><button class="btn" data-health-help>Como configurar o atalho</button></div>
-        <p style="margin:18px 0 10px">Semana de descarga</p>
+        <div class="btn-stack"><button class="btn" data-health-help>Como configurar o atalho</button></div>
+        <h4 class="set-h">Semana de descarga</h4>
         <label class="switch-row"><input type="checkbox" switch data-deload-toggle ${isDeload() ? 'checked' : ''}><span>Esta semana é de descarga (metade das séries, ~60% da carga)</span></label>
         <p class="seg-help">Semanas seguidas de treino: <b>${trainedWeeksInRow()}</b>. O app sugere a descarga a partir de ${DELOAD_AFTER} semanas.</p>
-        <p style="margin:18px 0 6px">Backup dos seus dados</p>
+        <h4 class="set-h">Backup dos seus dados</h4>
         <p class="seg-help" style="margin-top:0">Treinos, cargas e medidas ficam só neste iPhone. Exporte de vez em quando: se trocar de celular ou reinstalar o app, é só restaurar.</p>
-        <div class="btn-row"><button class="btn" data-export>Exportar backup</button><button class="btn" data-import>Restaurar backup</button></div>
+        <div class="btn-pair"><button class="btn" data-export>Exportar backup</button><button class="btn" data-import>Restaurar backup</button></div>
         <input type="file" id="import-file" accept="application/json,.json" hidden>
-        <p style="margin:18px 0 6px">Atualização</p>
+        <h4 class="set-h">Atualização</h4>
         <p class="seg-help" style="margin-top:0">Versão instalada: <b>${APP_VERSION}</b>. Com internet, o app se atualiza sozinho ao abrir. Se algo parecer desatualizado, force:</p>
-        <div class="btn-row"><button class="btn" data-force-update>Forçar atualização</button></div>
-        <div class="btn-row">
+        <div class="btn-stack"><button class="btn" data-force-update>Forçar atualização</button></div>
+        <h4 class="set-h">Recomeçar</h4>
+        <div class="btn-stack">
           <button class="btn" data-reset-week>Zerar checks da semana</button>
           <button class="btn danger" data-reset-all>Apagar todos os dados</button>
         </div>
@@ -1309,9 +1316,15 @@
         ${D.alvos.length ? `<button class="link-btn" data-cx-all>${D.all ? 'Mostrar só os músculos escolhidos' : 'Mostrar todos os músculos'}</button>` : ''}
       </div>`;
     }
-    const foot = D.forDay != null && !D.key
-      ? `<button class="btn btn-accent" data-cx-save="use">Salvar e usar ${quandoTxt(D.forDay)}</button><button class="btn" data-cx-save="only">Só salvar</button>`
+    // principal fica na barra fixa do rodapé; as opções secundárias (e excluir) ficam no fim do conteúdo
+    const useNow = D.forDay != null && !D.key;
+    const primary = useNow
+      ? `<button class="btn btn-accent" data-cx-save="use">Salvar e usar ${quandoTxt(D.forDay)}</button>`
       : `<button class="btn btn-accent" data-cx-save="only">${D.key ? 'Salvar alterações' : 'Salvar treino'}</button>`;
+    const extra = [
+      useNow ? `<button class="btn" data-cx-save="only">Salvar sem usar ${quandoTxt(D.forDay)}</button>` : '',
+      D.key ? '<button class="btn danger" data-cx-remove>Excluir este treino</button>' : ''
+    ].join('');
     $('#sheet-body').innerHTML = `
       <h3 id="sheet-title">${D.key ? 'Editar treino' : 'Novo treino'}</h3>
       <p class="sub">Escolha os músculos que quer treinar — quantos quiser. O app sugere os exercícios (pesados → leves) e você ajusta como preferir.</p>
@@ -1324,10 +1337,10 @@
       ${D.ex.length ? `<div class="cx-list">${D.ex.map(row).join('')}</div>` : '<p class="seg-help cx-empty">Toque nos músculos acima para ver a sugestão de exercícios.</p>'}
       <button class="btn cx-addbtn" data-cx-adding aria-expanded="${D.adding}">${D.adding ? 'Fechar a lista' : '＋ Adicionar exercício'}</button>
       ${lib}
-      <div class="cx-foot">
-        ${foot}
+      ${extra ? `<div class="cx-extra">${extra}</div>` : ''}
+      <div class="sheet-actions">
         <button class="btn" data-cx-cancel>Cancelar</button>
-        ${D.key ? '<button class="btn danger" data-cx-remove>Excluir treino</button>' : ''}
+        ${primary}
       </div>`;
     panel.scrollTop = y;
   }
@@ -1383,10 +1396,15 @@
   function weekSummary(keys) {
     const rest = keys.filter(k => { const t = treinoByKey(k); return !t || t.descanso; }).length;
     const train = 7 - rest;
-    let s = `${train} ${train === 1 ? 'dia' : 'dias'} de treino · ${rest} de descanso`;
-    if (!rest) s += ' — ⚠️ sem descanso: o músculo cresce na recuperação, reserve ao menos 1 dia.';
-    else if (train < 3) s += ' — com menos de 3 treinos por semana o ganho de massa fica mais lento.';
-    return s;
+    let text = `${train} ${train === 1 ? 'dia' : 'dias'} de treino · ${rest} de descanso`;
+    if (!rest) text += ' — ⚠️ sem descanso: o músculo cresce na recuperação, reserve ao menos 1 dia.';
+    else if (train < 3) text += ' — ⚠️ com menos de 3 treinos por semana o ganho de massa fica mais lento.';
+    return { text, warn: !rest || train < 3 };
+  }
+  function showWeekSummary() {
+    const el = $('#wk-sum'), s = weekSummary(ui.weekDraft);
+    el.textContent = s.text;
+    el.classList.toggle('warn', s.warn);
   }
 
   function openWeekEditor(draft) {
@@ -1404,14 +1422,17 @@
     $('#sheet-body').innerHTML = `
       <h3 id="sheet-title">Minha semana</h3>
       <p class="sub">Escolha o treino de cada dia, de segunda a domingo. Vale para todas as semanas — no próprio dia, ainda dá para trocar só aquele dia em ⇄ Trocar treino.</p>
-      <div class="wk-list">${WEEKDAYS.map((wd, i) => `<label class="wk-row"><span>${wd.nome}</span>${select(i)}</label>`).join('')}</div>
-      <p class="seg-help" id="wk-sum">${weekSummary(ui.weekDraft)}</p>
-      <button class="btn cx-new" data-cx-new data-from="week">＋ Criar treino escolhendo os músculos</button>
-      <div class="cx-foot">
-        <button class="btn btn-accent" data-week-save>Salvar semana</button>
+      <div class="wk-list">${WEEKDAYS.map((wd, i) => `<label class="wk-row ${i === todayIdx() ? 'is-today' : ''}"><span>${wd.nome}</span>${select(i)}</label>`).join('')}</div>
+      <p class="wk-sum" id="wk-sum" aria-live="polite"></p>
+      <div class="cx-extra">
+        <button class="btn cx-new" data-cx-new data-from="week">＋ Criar treino escolhendo os músculos</button>
+        ${S.semana || S.offset ? '<button class="btn" data-week-reset>↺ Voltar à sequência padrão do plano</button>' : ''}
+      </div>
+      <div class="sheet-actions">
         <button class="btn" data-close-sheet>Cancelar</button>
-        ${S.semana || S.offset ? '<button class="btn" data-week-reset>Voltar à sequência padrão do plano</button>' : ''}
+        <button class="btn btn-accent" data-week-save>Salvar semana</button>
       </div>`;
+    showWeekSummary();
     openSheet();
   }
 
@@ -1758,7 +1779,7 @@
     const inp = e.target;
     if (inp.dataset.weekDay !== undefined && ui.weekDraft) {
       ui.weekDraft[+inp.dataset.weekDay] = inp.value;
-      $('#wk-sum').textContent = weekSummary(ui.weekDraft);
+      showWeekSummary();
       return;
     }
     if (inp.dataset.healthAuto !== undefined) {
